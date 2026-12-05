@@ -1,0 +1,24 @@
+# dependencies / builds
+node_modules/
+frontend/dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# local data (cached lessons, NIDAN reports)
+backend/data/
+data/
+
+# secrets — never commit API keys
+.env
+*.env
+!.env.example
+service-account*.json
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

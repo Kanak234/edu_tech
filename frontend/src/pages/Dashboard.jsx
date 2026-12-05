@@ -1,0 +1,102 @@
+// Dashboard.jsx — Teacher view of the whole class: a heatmap (rows = students,
+// columns = mistake types, darker = more mistakes) + every saved NIDAN report.
+// WHY: a teacher with 40 children needs to see at a glance which gap is common
+// (teach it to everyone) and which is individual (small-group help).
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from '../api.js'
+import NidanReport, { prettyError } from '../components/NidanReport.jsx'
+
+export default function Dashboard() {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [open, setOpen] = useState(null)
+
+  const load = () => api.nidanReports().then(setData).catch((e) => setError(e.message))
+  useEffect(() => { load() }, [])
+
+  const remove = async (id) => {
+    if (!window.confirm('Delete this report?')) return
+    try {
+      await api.deleteReport(id)
+      setOpen(null)
+      load()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  if (error) return <div className="alert alert-error">{error}</div>
+  if (!data) return <div className="loading-page"><div className="spinner" /> Loading class data…</div>
+
+  const { summary, reports } = data
+  const max = Math.max(1, ...summary.rows.flatMap((r) => Object.values(r.counts)))
+
+  return (
+    <div className="page">
+      <p className="eyebrow">Teacher dashboard</p>
+      <h1>Class learning gaps</h1>
+      {reports.length === 0 ? (
+        <div className="card center-card">
+          <p>No diagnoses yet. Diagnose a few worksheets and the class heatmap appears here.</p>
+          <Link className="btn btn-primary" to="/nidan">Diagnose a worksheet</Link>
+        </div>
+      ) : (
+        <>
+          <div className="stats">
+            <div className="card stat"><strong>{summary.reports}</strong><span>worksheets</span></div>
+            <div className="card stat"><strong>{summary.rows.length}</strong><span>students</span></div>
+            <div className="card stat">
+              <strong>{summary.columns[0] ? prettyError(summary.columns[0]) : '—'}</strong>
+              <span>most common gap</span>
+            </div>
+          </div>
+
+          {summary.columns.length > 0 && (
+            <div className="card">
+              <h3>Heatmap</h3>
+              <div className="table-wrap">
+                <table className="heatmap">
+                  <thead>
+                    <tr><th>Student</th>{summary.columns.map((c) => <th key={c}>{prettyError(c)}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {summary.rows.map((r) => (
+                      <tr key={r.student}>
+                        <th>{r.student}</th>
+                        {summary.columns.map((c) => {
+                          const v = r.counts[c] || 0
+                          return (
+                            <td key={c} style={{ background: v ? `rgba(244,63,94,${0.15 + 0.75 * (v / max)})` : 'transparent' }}>
+                              {v || ''}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          <h2 className="section-title">Reports</h2>
+          <div className="report-list">
+            {reports.map((r) => (
+              <div key={r.id} className="card report-row">
+                <div className="row-between">
+                  <button className="link-btn" onClick={() => setOpen(open === r.id ? null : r.id)}>
+                    <strong>{r.student}</strong> · Class {r.grade} · {prettyError(r.detected_subject)} · {r.score.correct}/{r.score.total} ·{' '}
+                    {new Date(r.created_at * 1000).toLocaleString()}
+                  </button>
+                  <button className="btn btn-ghost btn-small" onClick={() => remove(r.id)} aria-label={`Delete report of ${r.student}`}>Delete</button>
+                </div>
+                {open === r.id && <NidanReport report={r} />}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

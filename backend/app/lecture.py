@@ -1,0 +1,182 @@
+"""
+lecture.py — "Lecture Lens": YouTube lecture link -> notes, quiz, mind map, 3D simulation.
+
+STEP BY STEP (what happens when a student pastes a link):
+ 1. parse_video_id()        -> clean video id (also the cache key)
+ 2. cache check             -> already analysed? return instantly
+ 3. Gemini watches video    -> one call returns ALL outputs as JSON (LectureAI schema)
+ 4. fallback: transcript    -> if Gemini cannot open the video, send captions as text
+ 5. normalize()             -> fix/clamp anything odd in the AI answer
+ 6. save to cache + return
+
+FLOW: main.py POST /api/lecture -> analyze_lecture() -> storage + gemini + simulations.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from typing import Any
+
+from . import demo_data, gemini, youtube
+from .config import settings
+from .schemas import LectureAI
+from .simulations import catalog_for_prompt, sanitize_simulation
+from .storage import get_store
+
+log = logging.getLogger("vidya.lecture")
+
+COLLECTION = "lessons"
+
+LANGUAGE_RULES = {
+    "english": "Write everything in simple, clear English.",
+    "hinglish": "Write everything in Hinglish (Hindi words in Roman/English script mixed with English technical terms), the way Indian college students talk.",
+    "hindi": "Write everything in simple Hindi using Devanagari script; keep technical terms and formulas in English.",
+}
+
+
+class LectureError(Exception):
+    """User-facing error (bad link, video could not be analysed)."""
+
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+def build_prompt(language: str, transcript: str | None = None) -> str:
+    # The prompt is the "brain" of the product: it tells Gemini exactly what a
+    # good study pack looks like. Keep rules numbered and concrete.
+    source = (
+        "Below is the TRANSCRIPT of a YouTube lecture with [mm:ss] time markers."
+        if transcript
+        else "Watch the attached YouTube lecture video (audio + visuals, including board/slides)."
+    )
+    return f"""You are an expert teacher who turns lecture videos into a study pack for Indian college/school students.
+{source}
+
+Produce a JSON study pack:
+1. title: a short clear title of the lecture topic.
+2. subject: the school/college subject (Physics, Chemistry, Mathematics, Computer Science, Biology ...).
+3. summary: 4-6 sentences explaining the whole lecture.
+4. notes: 4-10 sections in the order taught. timestamp_sec = the second in the video where the section starts. 2-5 crisp bullet points each, include formulas exactly.
+5. key_concepts: 4-8 important terms with one-line explanations.
+6. quiz: exactly 6 multiple-choice questions that test UNDERSTANDING (not trivia), each with exactly 4 options, the 0-based answer_index, a one-line explanation, the concept tested, and timestamp_sec where it is taught. Spread correct answers across positions.
+7. mindmap_root + mindmap: 3-6 branches, each with 2-5 short children (max 6 words each).
+8. simulation: pick the ONE template below that best lets the student EXPERIMENT with the main concept, and set params to values that match the lecture's example. If none fits, use template_id "none" with empty params.
+Templates:
+{catalog_for_prompt()}
+
+Rules: be factually correct; do not invent content that is not in the lecture except to fix clear mistakes; timestamps must be within the video length.
+Language: {LANGUAGE_RULES.get(language, LANGUAGE_RULES['english'])}
+""" + (f"\nTRANSCRIPT:\n{transcript}" if transcript else "")
+
+
+def _clip(text: Any, limit: int) -> str:
+    return str(text or "").strip()[:limit]
+
+
+def normalize(raw: dict[str, Any]) -> dict[str, Any]:
+    """
+    Clean the AI result so the UI never crashes:
+    - quiz questions without exactly 4 options / bad answer index are dropped
+    - negative timestamps become 0, very long strings are cut
+    - simulation params are clamped (see simulations.py)
+    """
+    notes = []
+    for n in raw.get("notes") or []:
+        points = [_clip(p, 400) for p in (n.get("points") or []) if str(p).strip()]
+        if points:
+            notes.append({"timestamp_sec": max(0, int(n.get("timestamp_sec") or 0)),
+                          "heading": _clip(n.get("heading"), 160), "points": points[:8]})
+
+    quiz = []
+    for q in raw.get("quiz") or []:
+        options = [_clip(o, 300) for o in (q.get("options") or [])]
+        idx = q.get("answer_index")
+        if len(options) != 4 or not isinstance(idx, int) or not 0 <= idx < 4:
+            continue  # unusable question -> drop instead of showing a broken one
+        quiz.append({"question": _clip(q.get("question"), 500), "options": options, "answer_index": idx,
+                     "explanation": _clip(q.get("explanation"), 600), "concept": _clip(q.get("concept"), 120),
+                     "timestamp_sec": max(0, int(q.get("timestamp_sec") or 0))})
+
+    mindmap = [{"label": _clip(b.get("label"), 80),
+                "children": [_clip(c, 80) for c in (b.get("children") or []) if str(c).strip()][:6]}
+               for b in (raw.get("mindmap") or []) if str(b.get("label") or "").strip()][:8]
+
+    return {
+        "title": _clip(raw.get("title"), 200) or "Untitled lecture",
+        "subject": _clip(raw.get("subject"), 80),
+        "summary": _clip(raw.get("summary"), 3000),
+        "notes": notes,
+        "key_concepts": [{"term": _clip(c.get("term"), 120), "explanation": _clip(c.get("explanation"), 500)}
+                         for c in (raw.get("key_concepts") or []) if str(c.get("term") or "").strip()][:12],
+        "quiz": quiz[:10],
+        "mindmap_root": _clip(raw.get("mindmap_root"), 80) or _clip(raw.get("title"), 80),
+        "mindmap": mindmap,
+        "simulation": sanitize_simulation(raw.get("simulation")),
+    }
+
+
+def analyze_lecture(url: str, language: str = "english", refresh: bool = False, demo: bool = False) -> dict[str, Any]:
+    video_id = youtube.parse_video_id(url)
+    if not video_id:
+        raise LectureError("Please paste a valid YouTube video link (youtube.com/watch?v=..., youtu.be/..., or /shorts/...).")
+
+    # Demo path: no AI available OR explicitly asked for — clearly labelled sample data.
+    if demo or settings.force_demo or not settings.ai_configured:
+        title = youtube.fetch_title(video_id) if not settings.force_demo else None
+        lesson = normalize(demo_data.demo_lesson(title or ""))
+        lesson.update({"id": f"demo-{video_id}", "video_id": None, "url": None, "language": language,
+                       "source": "demo", "created_at": time.time(),
+                       "notice": "Sample lesson shown because the AI is not connected. It is NOT generated from your video."})
+        return lesson
+
+    store = get_store()
+    cache_key = f"{video_id}_{language}"
+    if not refresh:
+        cached = store.get(COLLECTION, cache_key)
+        if cached:
+            cached["cached"] = True
+            return cached
+
+    canonical = youtube.canonical_url(video_id)
+    source = "gemini-video"
+    try:
+        # Main path: Gemini watches the video directly (sees the board/slides too).
+        raw = gemini.generate_json([gemini.youtube_part(canonical), build_prompt(language)], LectureAI)
+    except gemini.GeminiError as video_err:
+        log.warning("Video analysis failed for %s (%s) — trying transcript", video_id, video_err)
+        transcript = youtube.fetch_transcript(video_id)
+        if not transcript:
+            raise LectureError(
+                "Could not analyse this video (it may be private, age-restricted, too long, or have no captions). "
+                "Try another lecture or a shorter video.", status=502) from video_err
+        source = "gemini-transcript"
+        try:
+            raw = gemini.generate_json([build_prompt(language, transcript)], LectureAI)
+        except gemini.GeminiError as tr_err:
+            raise LectureError(f"AI analysis failed: {tr_err}", status=502) from tr_err
+
+    lesson = normalize(raw)
+    if not lesson["notes"] and not lesson["quiz"]:
+        raise LectureError("The AI could not build a study pack from this video. Please try another one.", status=502)
+
+    lesson.update({"id": cache_key, "video_id": video_id, "url": canonical, "language": language,
+                   "source": source, "created_at": time.time(), "cached": False})
+    try:
+        store.put(COLLECTION, cache_key, lesson)
+    except Exception as exc:  # cache failure must never lose the user's result
+        log.warning("Could not cache lesson %s: %s", cache_key, exc)
+    return lesson
+
+
+def get_lesson(lesson_id: str) -> dict[str, Any] | None:
+    """Open a lesson from the 'Recently analysed' list without calling Gemini again."""
+    return get_store().get(COLLECTION, lesson_id)
+
+
+def recent_lessons(limit: int = 12) -> list[dict[str, Any]]:
+    """Small cards for the 'Recently analysed' list on the home page."""
+    items = get_store().list(COLLECTION, limit=limit)
+    return [{"id": i.get("id"), "title": i.get("title"), "subject": i.get("subject"), "video_id": i.get("video_id"),
+             "language": i.get("language"), "url": i.get("url"), "created_at": i.get("created_at")} for i in items]

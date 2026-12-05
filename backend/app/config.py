@@ -1,0 +1,95 @@
+"""
+config.py — every setting the backend needs, read ONCE from environment variables.
+
+WHY: Cloud Run (and our laptops) pass secrets/settings through env vars. Keeping
+them in one place means no other file ever touches os.environ directly, so it is
+easy to see what the app needs to run and nothing secret is hard-coded.
+
+FLOW: `settings` (bottom of file) is imported by gemini.py, storage.py and main.py.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+def _load_dotenv() -> None:
+    """
+    Read backend/.env (KEY=value lines) into the environment for local runs, so teammates
+    can keep their Gemini key in a file instead of typing it every time. Real environment
+    variables (e.g. on Cloud Run) always win. No extra library needed.
+    """
+    env_file = Path(__file__).resolve().parents[1] / ".env"
+    if not env_file.exists():
+        return
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_dotenv()
+
+
+def _flag(name: str, default: bool = False) -> bool:
+    # Helper: turns "1/true/yes/on" (any case) into True — env vars are always strings.
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+@dataclass(frozen=True)
+class Settings:
+    # --- Gemini access -------------------------------------------------------
+    # Option A (simple, laptops): a Gemini API key from Google AI Studio.
+    gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY", "").strip())
+    # Option B (Google Cloud bonus marks): Vertex AI using the Cloud Run service account.
+    use_vertex: bool = field(default_factory=lambda: _flag("USE_VERTEX_AI"))
+    gcp_project: str = field(default_factory=lambda: os.getenv("GOOGLE_CLOUD_PROJECT", "").strip())
+    gcp_location: str = field(default_factory=lambda: os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1").strip())
+    # Model name is configurable because Google renames/upgrades models often —
+    # if a model is retired we change one env var instead of the code.
+    gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip())
+
+    # --- Storage ------------------------------------------------------------
+    # Firestore (Google Cloud) when enabled, otherwise JSON files on disk.
+    firestore_enabled: bool = field(default_factory=lambda: _flag("FIRESTORE_ENABLED"))
+    data_dir: Path = field(default_factory=lambda: Path(os.getenv("DATA_DIR", "./data")).resolve())
+
+    # --- Web serving --------------------------------------------------------
+    # Where the built React app (frontend/dist) lives; the backend serves it so
+    # the whole product is ONE Cloud Run service (one URL, one deploy command).
+    static_dir: Path = field(
+        default_factory=lambda: Path(
+            os.getenv("STATIC_DIR", str(Path(__file__).resolve().parents[2] / "frontend" / "dist"))
+        ).resolve()
+    )
+    # Comma-separated list of origins allowed to call the API from a browser (dev server).
+    cors_origins: tuple[str, ...] = field(
+        default_factory=lambda: tuple(
+            o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()
+        )
+    )
+
+    # --- Abuse protection ---------------------------------------------------
+    # AI calls cost money, so each IP gets a limited number per minute.
+    ai_requests_per_minute: int = field(default_factory=lambda: int(os.getenv("AI_REQUESTS_PER_MINUTE", "12")))
+    max_image_mb: int = field(default_factory=lambda: int(os.getenv("MAX_IMAGE_MB", "8")))
+
+    # --- Demo / worst-case mode ---------------------------------------------
+    # FORCE_DEMO=1 makes every request return built-in sample data. Used for a
+    # stage demo when internet or the API key fails (worst-case preparation).
+    force_demo: bool = field(default_factory=lambda: _flag("FORCE_DEMO"))
+
+    @property
+    def ai_configured(self) -> bool:
+        # True when at least one way of reaching Gemini is set up.
+        return bool(self.gemini_api_key) or (self.use_vertex and bool(self.gcp_project))
+
+
+settings = Settings()
