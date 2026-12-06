@@ -8,10 +8,10 @@ import SimCanvas from './SimCanvas.jsx'
 
 const defaultsFor = (spec) => Object.fromEntries(Object.entries(spec.params).map(([k, v]) => [k, v.default]))
 
-export default function SimLab({ simulation, standalone = false }) {
+export default function SimLab({ simulation, standalone = false, subject = 'All', initialTemplate = 'projectile' }) {
   const [catalog, setCatalog] = useState(null)
   const [error, setError] = useState('')
-  const [templateId, setTemplateId] = useState(simulation?.template_id || 'projectile')
+  const [templateId, setTemplateId] = useState(simulation?.template_id || initialTemplate)
   const [params, setParams] = useState(simulation?.params || null)
   const [playing, setPlaying] = useState(true)
   const [resetKey, setResetKey] = useState(0)
@@ -44,19 +44,27 @@ export default function SimLab({ simulation, standalone = false }) {
   return (
     <div className="simlab">
       {!simulation && !standalone && (
-        <div className="alert alert-info">No simulation matched this lecture exactly — explore any of the 8 labs below.</div>
+        <div className="alert alert-info">No simulation matched this lecture exactly — explore any of the 14 labs below.</div>
       )}
       <div className="simlab-top">
         <div>
           <h3>{isAiPick ? simulation.title : spec.title}</h3>
+          <p className="chips"><span className="chip">{spec.subject}</span><span className="chip">{spec.classes}</span></p>
           <p className="muted">{isAiPick && simulation.explanation ? simulation.explanation : spec.description}</p>
         </div>
         <label className="select-label">
           <span className="sr-only">Choose simulation</span>
           <select value={templateId} onChange={(e) => switchTemplate(e.target.value)}>
-            {Object.entries(catalog).map(([id, s]) => (
-              <option key={id} value={id}>{s.title}{simulation?.template_id === id ? ' (AI pick)' : ''}</option>
-            ))}
+            {/* Grouped by subject; class levels shown so students pick the right lab */}
+            {[...new Set(Object.values(catalog).map((s) => s.subject))]
+              .filter((sub) => subject === 'All' || sub === subject || Object.entries(catalog).some(([id, s]) => s.subject === sub && id === templateId))
+              .map((sub) => (
+                <optgroup key={sub} label={sub}>
+                  {Object.entries(catalog).filter(([, s]) => s.subject === sub).map(([id, s]) => (
+                    <option key={id} value={id}>{s.title} · {s.classes}{simulation?.template_id === id ? ' (AI pick)' : ''}</option>
+                  ))}
+                </optgroup>
+              ))}
           </select>
         </label>
       </div>

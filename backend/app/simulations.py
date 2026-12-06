@@ -19,6 +19,8 @@ from typing import Any
 # Each param: name -> (label, min, max, step, default, unit)
 SIM_CATALOG: dict[str, dict[str, Any]] = {
     "projectile": {
+        "subject": "Physics",
+        "classes": "Class 9, 11",
         "title": "Projectile Motion",
         "subjects": ["physics", "kinematics", "motion", "gravity"],
         "description": "A ball launched at an angle; shows the parabolic path, range and max height.",
@@ -29,6 +31,8 @@ SIM_CATALOG: dict[str, dict[str, Any]] = {
         },
     },
     "pendulum": {
+        "subject": "Physics",
+        "classes": "Class 9, 11",
         "title": "Simple Pendulum",
         "subjects": ["physics", "oscillation", "shm", "time period"],
         "description": "A swinging bob; time period T = 2π√(L/g).",
@@ -39,6 +43,8 @@ SIM_CATALOG: dict[str, dict[str, Any]] = {
         },
     },
     "spring": {
+        "subject": "Physics",
+        "classes": "Class 11",
         "title": "Spring–Mass Oscillator",
         "subjects": ["physics", "hooke's law", "shm", "damping"],
         "description": "A mass on a spring; shows Hooke's law, SHM and damping.",
@@ -49,6 +55,8 @@ SIM_CATALOG: dict[str, dict[str, Any]] = {
         },
     },
     "wave": {
+        "subject": "Physics",
+        "classes": "Class 9, 11",
         "title": "Transverse Wave",
         "subjects": ["physics", "waves", "sound", "light", "frequency"],
         "description": "A travelling wave; change amplitude, frequency and wavelength (v = fλ).",
@@ -59,6 +67,8 @@ SIM_CATALOG: dict[str, dict[str, Any]] = {
         },
     },
     "solar_system": {
+        "subject": "Astronomy",
+        "classes": "Class 6, 8",
         "title": "Solar System",
         "subjects": ["astronomy", "geography", "gravitation", "planets", "orbits"],
         "description": "Planets orbiting the Sun; inner planets move faster (Kepler's 3rd law).",
@@ -68,6 +78,8 @@ SIM_CATALOG: dict[str, dict[str, Any]] = {
         },
     },
     "atom": {
+        "subject": "Chemistry",
+        "classes": "Class 9",
         "title": "Bohr Atom Model",
         "subjects": ["chemistry", "atomic structure", "electrons", "shells"],
         "description": "Electrons arranged in shells (2, 8, 8 ...) around the nucleus.",
@@ -77,6 +89,8 @@ SIM_CATALOG: dict[str, dict[str, Any]] = {
         },
     },
     "sorting": {
+        "subject": "Computer Science",
+        "classes": "Class 11, 12, college",
         "title": "Sorting Algorithm Visualizer",
         "subjects": ["computer science", "dsa", "algorithms", "sorting", "bubble sort", "selection sort", "insertion sort"],
         "description": "3D bars being sorted step by step; algorithm: 0 = bubble, 1 = selection, 2 = insertion.",
@@ -87,6 +101,8 @@ SIM_CATALOG: dict[str, dict[str, Any]] = {
         },
     },
     "bst": {
+        "subject": "Computer Science",
+        "classes": "Class 12, college",
         "title": "Binary Search Tree",
         "subjects": ["computer science", "dsa", "trees", "binary search tree", "data structures", "searching"],
         "description": "Random keys inserted into a BST one by one, then a search path is highlighted.",
@@ -94,6 +110,75 @@ SIM_CATALOG: dict[str, dict[str, Any]] = {
             "nodes": ["Number of keys", 3, 20, 1, 10, ""],
             "speed": ["Insert speed", 0.5, 5, 0.5, 1.5, "x"],
             "seed": ["Random seed", 1, 99, 1, 7, ""],
+        },
+    },
+    "lens": {
+        "subject": "Physics",
+        "classes": "Class 10, 12",
+        "title": "Convex Lens — Image Formation",
+        "subjects": ["physics", "optics", "light", "lens", "refraction", "image formation"],
+        "description": "Object in front of a convex lens; principal rays show where the image forms (1/v − 1/u = 1/f).",
+        "params": {
+            "focal_length": ["Focal length f", 5, 30, 1, 15, "cm"],
+            "object_distance": ["Object distance u", 5, 60, 1, 30, "cm"],
+            "object_height": ["Object height", 1, 5, 0.5, 3, "cm"],
+        },
+    },
+    "circuit": {
+        "subject": "Physics",
+        "classes": "Class 10, 12",
+        "title": "Ohm's Law Circuit",
+        "subjects": ["physics", "electricity", "current", "ohm's law", "resistance", "voltage", "power"],
+        "description": "Battery, resistor and bulb in series; electrons drift faster and the bulb glows brighter as I = V/R rises.",
+        "params": {
+            "voltage": ["Battery voltage V", 1, 12, 0.5, 6, "V"],
+            "resistance": ["Resistance R", 1, 20, 0.5, 4, "Ω"],
+        },
+    },
+    "gas": {
+        "subject": "Chemistry",
+        "classes": "Class 9, 11",
+        "title": "Gas in a Box — Kinetic Theory",
+        "subjects": ["chemistry", "physics", "gas laws", "boyle's law", "charles's law", "kinetic theory", "states of matter", "pressure"],
+        "description": "Molecules bouncing in a box with a piston; pressure rises with temperature and falls with volume (PV = nRT).",
+        "params": {
+            "temperature": ["Temperature T", 100, 800, 10, 300, "K"],
+            "volume": ["Volume (piston)", 0.3, 1, 0.05, 1, "×"],
+            "particles": ["Number of molecules", 20, 150, 1, 60, ""],
+        },
+    },
+    "molecule": {
+        "subject": "Chemistry",
+        "classes": "Class 11",
+        "title": "Molecule Shapes (VSEPR)",
+        "subjects": ["chemistry", "chemical bonding", "vsepr", "molecular geometry", "bond angle", "hybridisation"],
+        "description": "3D shapes of molecules: 0 H₂, 1 H₂O, 2 CO₂, 3 NH₃, 4 CH₄, 5 BF₃, 6 PCl₅, 7 SF₆ with bond angles and lone pairs.",
+        "params": {
+            "molecule": ["Molecule (0 H₂ · 1 H₂O · 2 CO₂ · 3 NH₃ · 4 CH₄ · 5 BF₃ · 6 PCl₅ · 7 SF₆)", 0, 7, 1, 1, ""],
+            "spin": ["Rotation speed", 0, 2, 0.1, 0.5, "×"],
+        },
+    },
+    "cell": {
+        "subject": "Biology",
+        "classes": "Class 8, 9",
+        "title": "Plant & Animal Cell",
+        "subjects": ["biology", "cell", "cell structure", "organelles", "plant cell", "animal cell", "fundamental unit of life"],
+        "description": "Cut-open 3D cell with labelled organelles; 0 = animal cell, 1 = plant cell (cell wall, chloroplasts, big vacuole).",
+        "params": {
+            "cell_type": ["Cell type (0 animal, 1 plant)", 0, 1, 1, 0, ""],
+            "spin": ["Rotation speed", 0, 2, 0.1, 0.3, "×"],
+        },
+    },
+    "dna": {
+        "subject": "Biology",
+        "classes": "Class 10, 12",
+        "title": "DNA Double Helix",
+        "subjects": ["biology", "dna", "genetics", "heredity", "base pairing", "replication", "molecular basis of inheritance"],
+        "description": "Double helix with A–T and G–C base pairs; the unzip slider separates the strands like in replication.",
+        "params": {
+            "base_pairs": ["Base pairs", 8, 40, 1, 20, ""],
+            "unzip": ["Unzip (replication)", 0, 1, 0.05, 0, ""],
+            "spin": ["Rotation speed", 0, 2, 0.1, 0.5, "×"],
         },
     },
 }
@@ -104,7 +189,7 @@ def catalog_for_prompt() -> str:
     lines = []
     for sim_id, sim in SIM_CATALOG.items():
         params = ", ".join(f"{name} ({p[1]}–{p[2]} {p[5]})".strip() for name, p in sim["params"].items())
-        lines.append(f'- "{sim_id}": {sim["title"]} — {sim["description"]} Params: {params}')
+        lines.append(f'- "{sim_id}" [{sim["subject"]}, {sim["classes"]}]: {sim["title"]} — {sim["description"]} Params: {params}')
     return "\n".join(lines)
 
 
@@ -114,6 +199,8 @@ def catalog_for_client() -> dict[str, Any]:
     for sim_id, sim in SIM_CATALOG.items():
         out[sim_id] = {
             "title": sim["title"],
+            "subject": sim["subject"],
+            "classes": sim["classes"],
             "description": sim["description"],
             "params": {
                 name: {"label": p[0], "min": p[1], "max": p[2], "step": p[3], "default": p[4], "unit": p[5]}

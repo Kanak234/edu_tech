@@ -106,7 +106,7 @@ def test_sanitize_rejects_unknown_template():
 def test_health_and_catalog():
     assert client.get("/api/health").json()["status"] == "ok"
     catalog = client.get("/api/simulations").json()
-    assert len(catalog) == 8 and catalog["pendulum"]["params"]["length"]["max"] == 4
+    assert len(catalog) == 14 and catalog["dna"]["subject"] == "Biology" and catalog["pendulum"]["params"]["length"]["max"] == 4
 
 
 def test_lecture_analysis_normalizes_and_caches(fake_gemini):

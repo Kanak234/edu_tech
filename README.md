@@ -24,7 +24,7 @@ Built for the **Google Elite Hackathon 2026 — Digital Campus on Google Cloud H
 |---|---|---|
 | **Lecture Lens** | Students | Paste a YouTube link. **Gemini watches the video** and returns timestamped notes, a 6-question quiz, a mind map, key concepts and the best-fitting **3D simulation** with values from the lecture. |
 | **Smart quiz loop** | Students | A wrong answer shows **"▶ Rewatch at 12:34"**, which jumps the video to the exact second that concept is taught. |
-| **3D Lab** | Students | 8 hand-built simulations with sliders and live formulas: projectile, pendulum, spring–mass (SHM), waves, solar system (Kepler), Bohr atom, sorting algorithms, binary search tree. |
+| **3D Lab** | Students (Class 6–12 + college) | 14 hand-built simulations with sliders and live formulas, grouped by subject. **Physics:** projectile, pendulum, spring–mass (SHM), waves, convex lens image formation, Ohm's-law circuit. **Chemistry:** Bohr atom, gas laws (kinetic theory), VSEPR molecule shapes. **Biology:** plant & animal cell, DNA double helix with unzipping. **Astronomy:** solar system (Kepler). **CS:** sorting, BST. |
 | **NIDAN** | Teachers | Photo of a child's worksheet (subtraction/addition/Hindi/English reading). Gemini Vision checks each answer, finds the **mistake pattern** (e.g. "subtracts the smaller digit from the larger instead of borrowing"), and gives 5 targeted practice questions, a classroom tip and a Hindi message for parents. |
 | **Teacher dashboard** | Teachers | Class **heatmap** (students × mistake types) that separates gaps the whole class shares from gaps only some children have. |
 | **My Progress** | Students | Quiz history and the concepts to revise, stored only in the student's browser. |
@@ -57,7 +57,7 @@ Known gaps are listed honestly in [docs/GAPS.md](docs/GAPS.md).
 
 ## Why the simulations are reliable
 
-Gemini **does not write 3D code live**, because that could break on stage. We hand-built 8 tested templates. Gemini only **chooses** one and fills in parameter values, and the backend **clamps** every value to a safe range (`backend/app/simulations.py`).
+Gemini **does not write 3D code live**, because that could break on stage. We hand-built 14 tested templates. Gemini only **chooses** one and fills in parameter values, and the backend **clamps** every value to a safe range (`backend/app/simulations.py`).
 
 ## Architecture
 
@@ -119,7 +119,7 @@ backend/app/
 frontend/src/
   pages/           Home, LessonPage, LabPage, NidanPage, Dashboard, ProgressPage, Legal, NotFound
   components/      VideoPlayer, NotesView, QuizView, MindMap, SimLab, SimCanvas, NidanReport
-  sims/            8 three.js simulation templates
+  sims/            14 three.js simulation templates (physics, chemistry, biology, astronomy, CS)
 docs/              PRD, TRD, UI brief, deploy guide, team plan, demo script
 ```
 

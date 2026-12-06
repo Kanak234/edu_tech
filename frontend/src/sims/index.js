@@ -8,5 +8,11 @@ import solar_system from './solar_system.js'
 import atom from './atom.js'
 import sorting from './sorting.js'
 import bst from './bst.js'
+import lens from './lens.js'
+import circuit from './circuit.js'
+import gas from './gas.js'
+import molecule from './molecule.js'
+import cell from './cell.js'
+import dna from './dna.js'
 
-export const TEMPLATES = { projectile, pendulum, spring, wave, solar_system, atom, sorting, bst }
+export const TEMPLATES = { projectile, pendulum, spring, wave, lens, circuit, solar_system, atom, gas, molecule, cell, dna, sorting, bst }

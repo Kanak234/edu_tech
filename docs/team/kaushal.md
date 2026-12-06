@@ -13,7 +13,7 @@
 - `backend/app/simulations.py`
 
 ## My checklist before 11 Dec
-- [ ] Open /lab and check all 8 simulations on the demo laptop (Chrome, hardware acceleration ON)
+- [ ] Open /lab and check all 14 simulations on the demo laptop (Chrome, hardware acceleration ON)
 - [ ] For each demo video, check the AI-picked simulation and its values make sense
 - [ ] Be ready to explain: Gemini only picks a template + values; backend clamps them to safe ranges
 - [ ] Note any slider range that looks wrong and fix it in simulations.py (single source of truth)

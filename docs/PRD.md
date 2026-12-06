@@ -12,7 +12,7 @@ VIDYA turns passive YouTube learning into active learning, and gives teachers an
 - **Teacher** (Class 1–5) with 30–40 children who photographs worksheets with a phone.
 
 ## 4. Goals / non-goals
-**Goals:** a study pack from one link in under ~60 s; a quiz loop linked to video timestamps; 8 working 3D simulations; a NIDAN diagnosis with a pattern and practice; a class heatmap; a live deploy on Cloud Run; demo mode for failures.
+**Goals:** a study pack from one link in under ~60 s; a quiz loop linked to video timestamps; 14 working 3D simulations (Class 6–12: physics, chemistry, biology, astronomy, CS); a NIDAN diagnosis with a pattern and practice; a class heatmap; a live deploy on Cloud Run; demo mode for failures.
 **Non-goals (future scope):** login/accounts, live voice tutor, WhatsApp bot, teacher-recorded classes, AI-generated custom simulation code, offline LLM.
 
 ## 5. Features & exact behaviour
@@ -22,7 +22,7 @@ VIDYA turns passive YouTube learning into active learning, and gives teachers an
 | F2 | Notes | 4–10 sections with a ▶ time chip | Clicking a chip reloads the player at that second. Copy and Print work. |
 | F3 | Quiz | 6 MCQs, submit when all are answered | Score shown. Wrong answers show the explanation and "Rewatch at mm:ss". Attempt saved to progress. |
 | F4 | Mind map | Radial SVG + outline toggle | Long labels are truncated with a tooltip. No overlap for ≤6 branches. |
-| F5 | 3D Lab | Gemini-picked template + values | Sliders clamp to catalog ranges. Pause/Restart/"Lecture values" work. Live values update 4×/s. Any of the 8 templates can be chosen. |
+| F5 | 3D Lab | Gemini-picked template + values | Sliders clamp to catalog ranges. Pause/Restart/"Lecture values" work. Live values update 4×/s. Any of the 14 templates can be chosen, grouped by subject with class levels. The /lab page has subject tabs. |
 | F6 | NIDAN | Photo + first name/roll + class + type | JPG/PNG/WEBP ≤ 8 MB (shrunk to ≤1600 px in the browser). Report shows score, patterns (recounted on the server), table, 5 practice questions, tip and parent message. |
 | F7 | Dashboard | Heatmap + reports | Columns sorted by frequency. A report can be expanded and deleted. |
 | F8 | Progress | Local history | Weak concepts sorted by wrong count. History can be cleared. |

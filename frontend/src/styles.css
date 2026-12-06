@@ -321,3 +321,5 @@ kbd { font-family: inherit; font-size: 0.75rem; padding: 0.05rem 0.4rem; border:
 .revise-today .revision { margin-top: 1rem; }
 .revision .options button { text-align: left; font: inherit; }
 @media (prefers-reduced-motion: reduce) { .fc-face { transition: none; } }
+.subject-tabs { margin-bottom: 0; }
+.simlab-top .chips { margin: 0.3rem 0; }
