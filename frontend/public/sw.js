@@ -7,7 +7,7 @@
 //       /api/simulations                    → network-first, fall back to cache when offline
 //   page navigations                        → network-first, fall back to the cached app shell
 //   everything else (POST, other sites)     → not touched
-const VERSION = 'vidya-v6' // bump to force clients to refresh their offline copy
+const VERSION = 'vidya-v7' // bump to force clients to refresh their offline copy
 const SHELL = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest', '/icon-192.png']
 
 self.addEventListener('install', (e) => {
@@ -50,6 +50,18 @@ self.addEventListener('fetch', (e) => {
   const req = e.request
   if (req.method !== 'GET') return
   const url = new URL(req.url)
+  // Time Map borders (historical-basemaps GeoJSON on GitHub): cache-first, so an era opened once
+  // works offline and loads instantly next time (these files never change).
+  if (url.hostname === 'raw.githubusercontent.com' && url.pathname.includes('/historical-basemaps/')) {
+    e.respondWith(caches.open(VERSION).then(async (c) => {
+      const hit = await c.match(req, { ignoreVary: true })
+      if (hit) return hit
+      const res = await fetch(req)
+      if (res.ok) c.put(req, res.clone())
+      return res
+    }))
+    return
+  }
   if (url.origin !== self.location.origin) return
 
   if (url.pathname.startsWith('/assets/')) {
