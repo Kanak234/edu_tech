@@ -6,7 +6,7 @@ export default function NotFound() {
     <div className="center-card card">
       <h1>404</h1>
       <p className="muted">This page doesn’t exist. Maybe the lesson link is old?</p>
-      <Link className="btn btn-primary" to="/">Go to Lecture Lens</Link>
+      <Link className="btn btn-primary" to="/">Go to Home</Link>
     </div>
   )
 }

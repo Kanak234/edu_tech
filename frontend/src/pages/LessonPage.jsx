@@ -28,7 +28,7 @@ const SESSION_KEY = 'vidya.lastLesson'
 export function sourceLabel(source = '') {
   if (source === 'demo') return 'Sample data'
   const model = source.startsWith('nemotron') ? 'Nemotron (backup)' : 'Gemini'
-  const via = source.endsWith('transcript') ? 'captions' : source.endsWith('notes') ? 'notes' : source.endsWith('vision') ? 'photo' : source.endsWith('topic') ? 'syllabus topic' : 'video'
+  const via = source.endsWith('transcript') ? 'captions' : source.endsWith('notes') ? 'notes' : source.endsWith('vision') ? 'photo' : source.endsWith('topic') ? 'syllabus topic' : source.endsWith('title') ? 'video title only (video could not be opened)' : 'video'
   return `${model} · ${via}`
 }
 
@@ -68,7 +68,7 @@ export default function LessonPage() {
       <div className="center-card card">
         <h2>Lesson not found</h2>
         <p className="muted">{error}</p>
-        <Link className="btn btn-primary" to="/">Analyse a lecture</Link>
+        <Link className="btn btn-primary" to="/learn">Study a topic</Link>
       </div>
     )
   }

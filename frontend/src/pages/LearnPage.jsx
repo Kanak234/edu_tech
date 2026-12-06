@@ -42,7 +42,7 @@ function AskBox({ topic, language }) {
         <div className="doubt-answer">
           <p>{ans.answer}</p>
           {ans.follow_up && <p className="small"><strong>Check yourself:</strong> {ans.follow_up}</p>}
-          <span className="chip">{ans.source === 'demo' ? 'Sample mode (AI off)' : ans.source?.startsWith('nemotron') ? 'Answered by Nemotron (backup)' : 'Answered by Gemini'}</span>
+          <span className="chip">{ans.source === 'demo' ? 'From the chapter key points (AI off)' : ans.source?.startsWith('nemotron') ? 'AI answer (Nemotron backup)' : 'AI answer (Gemini)'}</span>
         </div>
       )}
     </form>
@@ -56,7 +56,8 @@ export default function LearnPage() {
   const [cls, setCls] = useState(() => Number(sessionStorage.getItem('vidya.class')) || 9)
   const [subject, setSubject] = useState('All')
   const [query, setQuery] = useState('')
-  const [language, setLanguage] = useState('english')
+  const [language, setLanguage] = useState(() => localStorage.getItem('vidya.lang') || 'english')
+  useEffect(() => { try { localStorage.setItem('vidya.lang', language) } catch { /* ignore */ } }, [language])
   const [open, setOpen] = useState(null) // topic id whose Ask box is open
   const [loadingId, setLoadingId] = useState(null)
 
@@ -84,8 +85,12 @@ export default function LearnPage() {
   return (
     <div className="page">
       <p className="eyebrow">Class 6–12 · CBSE / NCERT syllabus</p>
-      <h1>Pick your class, pick a topic</h1>
-      <p className="lead">Science, Maths and Social Science. Every topic has an AI study pack, a question box and — where it helps — a 3D lab or a historical world map.</p>
+      <h1>Study a topic</h1>
+      <ol className="steps3">
+        <li><b>1</b><span>Pick your <b>class</b></span></li>
+        <li><b>2</b><span>Find your <b>chapter</b> (or search)</span></li>
+        <li><b>3</b><span>Tap <b>Read notes</b> or <b>Ask a doubt</b> 🎤</span></li>
+      </ol>
 
       <div className="class-chips" role="tablist" aria-label="Class">
         {CLASSES.map((c) => (
@@ -115,9 +120,9 @@ export default function LearnPage() {
             <ul className="small muted">{t.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
             <div className="row">
               <button className="btn btn-primary btn-small" onClick={() => openPack(t)} disabled={loadingId === t.id}>
-                {loadingId === t.id ? 'Preparing…' : '📘 Study pack'}
+                {loadingId === t.id ? 'Preparing… (up to 40 s)' : '📘 Read notes + quiz'}
               </button>
-              <button className="btn btn-ghost btn-small" onClick={() => setOpen(open === t.id ? null : t.id)}>🙋 Ask a question</button>
+              <button className="btn btn-ghost btn-small" onClick={() => setOpen(open === t.id ? null : t.id)}>🙋 Ask a doubt</button>
               {t.lab && <Link className="btn btn-ghost btn-small" to={`/lab?sim=${t.lab}`}>🧪 3D Lab</Link>}
               {t.year && <Link className="btn btn-ghost btn-small" to={`/map?year=${t.year}`}>🗺️ Time map</Link>}
               <a className="btn btn-ghost btn-small" href={t.links.ncert_textbook} target="_blank" rel="noopener noreferrer">NCERT book ↗</a>

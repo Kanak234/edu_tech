@@ -10,6 +10,7 @@ import Home from './pages/Home.jsx'
 import NotFound from './pages/NotFound.jsx'
 import { Privacy, Terms } from './pages/Legal.jsx'
 
+const VideoPage = lazy(() => import('./pages/VideoPage.jsx'))
 const LessonPage = lazy(() => import('./pages/LessonPage.jsx'))
 const NidanPage = lazy(() => import('./pages/NidanPage.jsx'))
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
@@ -26,9 +27,9 @@ function StatusBadge() {
   }, [])
   if (!health) return <span className="badge">…</span>
   if (health.status !== 'ok') return <span className="badge badge-bad">Server offline</span>
-  if (health.demo_mode) return <span className="badge badge-warn" title="No AI key configured — sample data only">Demo mode</span>
+  if (health.demo_mode) return <span className="badge badge-warn" title="No AI key configured — sample data only">Sample mode</span>
   // Honest status: which model is primary and whether a backup exists.
-  const label = health.gemini ? (health.backup ? 'Gemini + Nemotron backup' : 'Gemini connected') : 'Nemotron only'
+  const label = health.gemini || health.backup ? 'AI on' : 'AI off'
   return (
     <span className="badge badge-ok" title={`${health.ai_backend} · ${health.model}${health.backup ? ` · backup: ${health.backup}` : ''} · ${health.storage}`}>
       {label}
@@ -43,7 +44,7 @@ function LowDataToggle() {
     <button className={`badge lowdata ${on ? 'badge-ok' : ''}`} aria-pressed={on}
       title="Low-data mode: videos load only on tap, lighter 3D"
       onClick={() => { setLowData(!on); setOn(!on) }}>
-      📶 {on ? 'Low data ON' : 'Low data'}
+      📶 {on ? 'Data saver ON' : 'Data saver'}
     </button>
   )
 }
@@ -76,13 +77,14 @@ export default function App() {
           <span className="brand-tag">Smart Education</span>
         </Link>
         <nav className="nav" aria-label="Main">
-          <NavLink to="/" end>Lecture Lens</NavLink>
-          <NavLink to="/learn">Class 6–12</NavLink>
+          {/* Short, plain names — the same words as the Home tiles, so nothing needs explaining. */}
+          <NavLink to="/" end>Home</NavLink>
+          <NavLink to="/learn">Study</NavLink>
+          <NavLink to="/video">Video</NavLink>
           <NavLink to="/lab">3D Lab</NavLink>
-          <NavLink to="/map">Time Map</NavLink>
-          <NavLink to="/nidan">NIDAN</NavLink>
-          <NavLink to="/dashboard">Teacher</NavLink>
-          <NavLink to="/progress">My Progress</NavLink>
+          <NavLink to="/map">Map</NavLink>
+          <NavLink to="/progress">Revise</NavLink>
+          <NavLink to="/nidan">Teacher</NavLink>
         </nav>
         <LowDataToggle />
         <StatusBadge />
@@ -92,6 +94,7 @@ export default function App() {
         <Suspense fallback={<div className="loading-page"><div className="spinner" /> Loading…</div>}>
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/video" element={<VideoPage />} />
             <Route path="/lesson/:id" element={<LessonPage />} />
             <Route path="/lab" element={<LabPage />} />
             <Route path="/learn" element={<LearnPage />} />

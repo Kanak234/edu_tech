@@ -38,7 +38,7 @@ export default function ProgressPage() {
         {revisionBlock}
         <div className="card center-card">
           <p>Take a quiz on any lecture and your progress will show up here.</p>
-          <Link to="/" className="btn btn-primary">Analyse a lecture</Link>
+          <Link to="/learn" className="btn btn-primary">Study a topic</Link>
         </div>
       </div>
     )
