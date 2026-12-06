@@ -4,7 +4,7 @@ Status legend: **Fixed in v1.1/v1.2** · **Open** (with the plan)
 
 | # | Gap | Risk on stage | Status |
 |---|---|---|---|
-| 1 | Real Gemini + YouTube path never run end-to-end yet (tested only with mocks + demo mode) | High | **Open** — run 5 real lectures on the deployed URL before 9 Dec; note time + failures |
+| 1 | Real Gemini + YouTube path never run end-to-end yet (tested only with mocks + demo mode) | High | **Open** — live test (6 Dec) showed Gemini failing in 0.5 s and the topic pack timing out (504). v1.3 adds: video → captions → **title-only** fallback, Nemotron 40 s timeout with thinking off, and `/api/health?deep=1` that names the exact problem (quota / key). Re-test after deploy |
 | 2 | First analysis takes ~20–60 s in one blocking request | Medium | **Open** — pre-cache demo videos; rotating progress text already shown |
 | 3 | Very long / private / age-restricted videos fail | Medium | **Open** — clear error + "try sample"; pick demo videos < 30 min |
 | 4 | Captions fallback may be blocked by YouTube on Cloud Run IPs | Medium | **Open** — video path is primary; doubts fall back to the study-pack notes |
@@ -19,7 +19,7 @@ Status legend: **Fixed in v1.1/v1.2** · **Open** (with the plan)
 | 13 | Quiz answer index is sent to the browser (visible in DevTools) | Low | **Open** — acceptable for self-study; server-side grading if used for marks |
 | 14 | Video jump reloads the YouTube iframe (brief flicker) | Low | **Fixed in v1.2** — IFrame API `seekTo` via postMessage, no reload |
 | 15 | "Recently analysed" list is shared by all users | Low | **Open** — no personal data in it; per-user later |
-| 16 | UI text is English only (content can be Hindi/Hinglish) | Low | **Open** — future: UI translation |
+| 16 | UI text is English only (content can be Hindi/Hinglish) | Low | **Fixed in v1.3** — EN ⇄ हिं button in the header (`frontend/src/i18n.js`: Home, menu, Study, Video pages) |
 | 17 | KP logo watermark file not added yet | Low | **Open** — drop `logo-mark.svg` in `frontend/public/` |
 | 18 | Nothing works without internet after the first visit | Medium | **Fixed in v1.2** — PWA: service worker pre-caches every page + topic list + lab catalogue; opened lessons stay offline (`frontend/public/sw.js`) |
 | 19 | Typing doubts is hard for young / Hindi-speaking students | Low | **Fixed in v1.2** — 🎤 voice input (Web Speech API, hi-IN / en-IN; hidden where the browser has no support) |
@@ -28,3 +28,4 @@ Status legend: **Fixed in v1.1/v1.2** · **Open** (with the plan)
 | 22 | Background job + polling for long videos | Low | **Open** — Vercel functions are stateless (60 s cap); planned with Cloud Run + Firestore job doc |
 
 PDF export: already available — "Print / Save as PDF" on every lesson (browser print stylesheet).
+| 23 | Home page was confusing (7 tabs, product words) | Medium | **Fixed in v1.3** — Home = 6 task tiles ("What do you want to do?"), plain menu names, 3-step guides on Study and Video |

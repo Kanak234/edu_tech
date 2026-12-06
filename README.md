@@ -57,6 +57,12 @@ Known gaps are listed honestly in [docs/GAPS.md](docs/GAPS.md).
 |---|---|
 | ![BST](docs/screenshots/lab_bst.png) | ![NIDAN](docs/screenshots/nidan.png) |
 
+### New in v1.3
+- **Simple Home** — one question, "What do you want to do?", and 6 big tiles in plain words.
+- **हिंदी button** — the EN ⇄ हिं switch in the header turns menus and buttons into Hindi.
+- **Video always gives something** — if the video can't be opened, VIDYA uses its captions, and if those are blocked too, its title (clearly labelled).
+- **AI check** — open `/api/health?deep=1` to see if Gemini and Nemotron are really answering.
+
 ### New in v1.2
 - **Works offline (PWA)** — install it on the phone; after one online visit every page, the topic list and the 3D labs open without internet.
 - **🎤 Voice doubts** — speak your question in Hindi or English.

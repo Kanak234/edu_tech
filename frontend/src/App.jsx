@@ -6,6 +6,7 @@ import { NavLink, Route, Routes, Link } from 'react-router-dom'
 import { api } from './api.js'
 import { giveConsent, hasConsent } from './progress.js'
 import { isLowData, setLowData } from './settings.js'
+import { setUiLang, useUiLang } from './i18n.js'
 import Home from './pages/Home.jsx'
 import NotFound from './pages/NotFound.jsx'
 import { Privacy, Terms } from './pages/Legal.jsx'
@@ -21,15 +22,16 @@ const MapPage = lazy(() => import('./pages/MapPage.jsx'))
 
 function StatusBadge() {
   // Shows judges/users whether real Gemini is connected or the app is in demo mode.
+  const { t } = useUiLang()
   const [health, setHealth] = useState(null)
   useEffect(() => {
     api.health().then(setHealth).catch(() => setHealth({ status: 'down' }))
   }, [])
   if (!health) return <span className="badge">…</span>
-  if (health.status !== 'ok') return <span className="badge badge-bad">Server offline</span>
-  if (health.demo_mode) return <span className="badge badge-warn" title="No AI key configured — sample data only">Sample mode</span>
+  if (health.status !== 'ok') return <span className="badge badge-bad">{t('badge.offline')}</span>
+  if (health.demo_mode) return <span className="badge badge-warn" title="No AI key configured — sample data only">{t('badge.sample')}</span>
   // Honest status: which model is primary and whether a backup exists.
-  const label = health.gemini || health.backup ? 'AI on' : 'AI off'
+  const label = health.gemini || health.backup ? t('badge.ai_on') : t('badge.ai_off')
   return (
     <span className="badge badge-ok" title={`${health.ai_backend} · ${health.model}${health.backup ? ` · backup: ${health.backup}` : ''} · ${health.storage}`}>
       {label}
@@ -39,12 +41,24 @@ function StatusBadge() {
 
 function LowDataToggle() {
   // Saves mobile data: videos load on tap, no thumbnails, lighter 3D. Remembered in this browser.
+  const { t } = useUiLang()
   const [on, setOn] = useState(isLowData)
   return (
     <button className={`badge lowdata ${on ? 'badge-ok' : ''}`} aria-pressed={on}
       title="Low-data mode: videos load only on tap, lighter 3D"
       onClick={() => { setLowData(!on); setOn(!on) }}>
-      📶 {on ? 'Data saver ON' : 'Data saver'}
+      📶 {on ? t('data.on') : t('data.off')}
+    </button>
+  )
+}
+
+function LangToggle() {
+  // EN ⇄ हिं: switches the app's buttons and menus (notes language is chosen separately per lesson).
+  const { lang } = useUiLang()
+  return (
+    <button className="badge lang-toggle" aria-label={lang === 'hi' ? 'Switch to English' : 'हिंदी में बदलें'}
+      onClick={() => setUiLang(lang === 'hi' ? 'en' : 'hi')}>
+      {lang === 'hi' ? 'EN' : 'हिं'}
     </button>
   )
 }
@@ -67,6 +81,7 @@ function ConsentBanner() {
 }
 
 export default function App() {
+  const { t } = useUiLang()
   return (
     <div className="app">
       <header className="header">
@@ -78,14 +93,15 @@ export default function App() {
         </Link>
         <nav className="nav" aria-label="Main">
           {/* Short, plain names — the same words as the Home tiles, so nothing needs explaining. */}
-          <NavLink to="/" end>Home</NavLink>
-          <NavLink to="/learn">Study</NavLink>
-          <NavLink to="/video">Video</NavLink>
-          <NavLink to="/lab">3D Lab</NavLink>
-          <NavLink to="/map">Map</NavLink>
-          <NavLink to="/progress">Revise</NavLink>
-          <NavLink to="/nidan">Teacher</NavLink>
+          <NavLink to="/" end>{t('nav.home')}</NavLink>
+          <NavLink to="/learn">{t('nav.study')}</NavLink>
+          <NavLink to="/video">{t('nav.video')}</NavLink>
+          <NavLink to="/lab">{t('nav.lab')}</NavLink>
+          <NavLink to="/map">{t('nav.map')}</NavLink>
+          <NavLink to="/progress">{t('nav.revise')}</NavLink>
+          <NavLink to="/nidan">{t('nav.teacher')}</NavLink>
         </nav>
+        <LangToggle />
         <LowDataToggle />
         <StatusBadge />
       </header>

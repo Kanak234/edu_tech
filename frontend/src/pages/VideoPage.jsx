@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
 import { isLowData } from '../settings.js'
+import { useUiLang } from '../i18n.js'
 
 const STEPS = [
   'Opening the video…',
@@ -15,6 +16,7 @@ const STEPS = [
 ]
 
 export default function VideoPage() {
+  const { t } = useUiLang()
   const navigate = useNavigate()
   const [url, setUrl] = useState('')
   const [language, setLanguage] = useState('english')
@@ -39,7 +41,7 @@ export default function VideoPage() {
     setError('')
     const link = url.trim()
     if (!demo && !/^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(link)) {
-      setError('Please paste a YouTube video link, e.g. https://www.youtube.com/watch?v=…')
+      setError(t('video.badlink'))
       return
     }
     setLoading(true)
@@ -56,19 +58,19 @@ export default function VideoPage() {
 
   return (
     <div className="page narrow">
-      <p className="eyebrow">🎥 Video se notes</p>
-      <h1>Any YouTube lecture → notes + quiz</h1>
+      <p className="eyebrow">{t('video.eyebrow')}</p>
+      <h1>{t('video.title')}</h1>
 
       {/* 3-step guide: the #1 confusion was "what do I paste where?" */}
       <ol className="steps3">
-        <li><b>1</b><span>Open the lecture on YouTube → tap <b>Share</b> → <b>Copy link</b></span></li>
-        <li><b>2</b><span>Paste the link in the box below</span></li>
-        <li><b>3</b><span>Press <b>Make notes</b> and wait ~30 seconds</span></li>
+        <li><b>1</b><span>{t('video.s1')}</span></li>
+        <li><b>2</b><span>{t('video.s2')}</span></li>
+        <li><b>3</b><span>{t('video.s3')}</span></li>
       </ol>
 
       <form className="link-form" onSubmit={analyze}>
         <label htmlFor="yt" className="sr-only">YouTube lecture link</label>
-        <input id="yt" type="url" inputMode="url" placeholder="Paste YouTube link here…" value={url}
+        <input id="yt" type="url" inputMode="url" placeholder={t('video.placeholder')} value={url}
           onChange={(e) => setUrl(e.target.value)} disabled={loading} required />
         <label htmlFor="lang" className="sr-only">Notes language</label>
         <select id="lang" value={language} onChange={(e) => setLanguage(e.target.value)} disabled={loading}>
@@ -77,7 +79,7 @@ export default function VideoPage() {
           <option value="hindi">हिन्दी</option>
         </select>
         <button className="btn btn-primary btn-lg" type="submit" disabled={loading}>
-          {loading ? 'Working…' : 'Make notes'}
+          {loading ? t('video.working') : t('video.go')}
         </button>
       </form>
 
@@ -85,28 +87,28 @@ export default function VideoPage() {
         <div className="progress-steps" aria-live="polite">
           <div className="spinner" />
           <span>{STEPS[step]}</span>
-          <small>Long lectures can take up to a minute.</small>
+          <small>{t('video.long')}</small>
         </div>
       )}
       {error && (
         <div className="alert alert-error" role="alert">
           {error}
           <div className="row" style={{ marginTop: 8 }}>
-            <button className="btn btn-ghost btn-small" onClick={(e) => analyze(e, true)}>Open a sample lesson</button>
-            <Link className="btn btn-ghost btn-small" to="/learn">Study the topic in Class 6–12 instead</Link>
+            <button className="btn btn-ghost btn-small" onClick={(e) => analyze(e, true)}>{t('video.sample')}</button>
+            <Link className="btn btn-ghost btn-small" to="/learn">{t('video.instead')}</Link>
           </div>
         </div>
       )}
       {!loading && !error && (
         <p className="muted small">
-          Just want to see how it looks? <button className="link-btn" onClick={(e) => analyze(e, true)}>Open a sample lesson</button>
+          {t('video.try')} <button className="link-btn" onClick={(e) => analyze(e, true)}>{t('video.sample')}</button>
         </p>
       )}
-      <p className="muted small">You get: notes with time links · quiz · mind map · flashcards · a 3D lab · ask-a-doubt.</p>
+      <p className="muted small">{t('video.get')}</p>
 
       {recent.length > 0 && (
         <section>
-          <h2 className="section-title">Recently made</h2>
+          <h2 className="section-title">{t('video.recent')}</h2>
           <div className="card-grid">
             {recent.map((r) => (
               <Link key={r.id} to={`/lesson/${encodeURIComponent(r.id)}`} className="card recent-card">
