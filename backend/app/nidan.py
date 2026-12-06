@@ -116,6 +116,7 @@ def diagnose(image: bytes, mime_type: str, *, student: str = "", grade: str = ""
                                        temperature=0.1)
         except gemini.GeminiError as exc:
             raise NidanError(f"AI diagnosis failed: {exc}", status=502) from exc
+        raw.pop("_provider", None)  # vision is always Gemini (Nemotron backup is text-only)
         report = normalize(raw)
         source = "gemini-vision"
 

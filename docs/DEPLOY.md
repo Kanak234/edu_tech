@@ -16,6 +16,14 @@ On Windows, run it from **Git Bash** or Cloud Shell (shell.cloud.google.com, whi
 
 At the end it prints the live URL and calls `/api/health`. Check that `"ai_connected": true` and `"storage": "firestore"`.
 
+## Deploy from GitHub (keys in GitHub Secrets)
+The repo is public, so keys live only in **GitHub Secrets**. They are readable only inside GitHub Actions, so the workflow `.github/workflows/deploy.yml` copies them into **Google Secret Manager** and Cloud Run reads them from there.
+1. Repo → Settings → Secrets and variables → Actions. Add `GCP_PROJECT_ID`, `GCP_SA_KEY` (service-account JSON), and optionally `NEMOTRON_API_KEY`, `GEMINI_API_KEY`, `TEACHER_PIN`. You can also add a repository *variable* `NEMOTRON_MODEL`.
+2. Actions tab → **Deploy to Cloud Run** → Run workflow. It runs the tests first and deploys only if they pass.
+
+## Gemini primary, Nemotron backup
+Gemini does all the work. If a **text-only** Gemini call fails (quota/limit/outage), Nemotron answers instead: captions-based lecture analysis and "Doubt poochho". Nemotron cannot watch videos or read worksheet photos, so those stay Gemini-only. The UI always shows which model answered ("Gemini · video", "Nemotron (backup) · captions", "Answered by Nemotron (backup)").
+
 ## Settings (Cloud Run → Edit → Variables)
 | Variable | Meaning |
 |---|---|
@@ -24,6 +32,7 @@ At the end it prints the live URL and calls `/api/health`. Check that `"ai_conne
 | `GEMINI_MODEL` | Change this if a model is renamed or retired |
 | `FIRESTORE_ENABLED` | `true` on Cloud Run |
 | `FORCE_DEMO` | `true` = sample data only (stage emergency switch) |
+| `NEMOTRON_API_KEY` / `NEMOTRON_MODEL` / `NEMOTRON_BASE_URL` | Text-only backup model (from Secret Manager) |
 | `TEACHER_PIN` | PIN for the NIDAN teacher dashboard (recommended) |
 | `AI_REQUESTS_PER_MINUTE` | Per-IP limit for AI routes (default 12) |
 

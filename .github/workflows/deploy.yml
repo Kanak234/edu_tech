@@ -1,0 +1,91 @@
+# deploy.yml — deploy VIDYA to Google Cloud Run from GitHub, with keys kept in GitHub Secrets.
+#
+# WHY: the repo is PUBLIC, so no key may ever be in the code. GitHub Secrets are only readable
+# inside GitHub Actions, so this workflow copies them into Google Secret Manager and tells
+# Cloud Run to read them from there at runtime. The running app never sees GitHub itself.
+#
+# One-time setup (repo → Settings → Secrets and variables → Actions → New repository secret):
+#   GCP_PROJECT_ID    your Google Cloud project id
+#   GCP_SA_KEY        JSON key of a service account with roles: Cloud Run Admin, Cloud Build Editor,
+#                     Artifact Registry Admin, Secret Manager Admin, Service Account User, Storage Admin
+#   NEMOTRON_API_KEY  (optional) NVIDIA key for the text-only backup model
+#   GEMINI_API_KEY    (optional) only if you do NOT use Vertex AI
+#   TEACHER_PIN       (optional but recommended) PIN for the NIDAN teacher dashboard
+# Optional repository VARIABLE (not secret): NEMOTRON_MODEL (exact model id from build.nvidia.com)
+#
+# Run it: Actions tab → "Deploy to Cloud Run" → Run workflow. (Manual only, so a push never
+# breaks anything and forks without secrets can't deploy.)
+name: Deploy to Cloud Run
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REGION: asia-south1
+  SERVICE: vidya
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run backend tests first (never deploy broken code)
+        run: |
+          cd backend
+          pip install -q -r requirements-dev.txt
+          python -m pytest -q
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+
+      - name: Copy GitHub Secrets into Google Secret Manager
+        env:
+          NEMOTRON_API_KEY: ${{ secrets.NEMOTRON_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TEACHER_PIN: ${{ secrets.TEACHER_PIN }}
+        run: |
+          set -euo pipefail
+          gcloud services enable secretmanager.googleapis.com run.googleapis.com cloudbuild.googleapis.com \
+            artifactregistry.googleapis.com aiplatform.googleapis.com firestore.googleapis.com
+          PROJECT_NUMBER="$(gcloud projects describe "${{ secrets.GCP_PROJECT_ID }}" --format='value(projectNumber)')"
+          RUN_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+          SECRETS=""
+          # put_secret NAME ENV_VAR_NAME VALUE : create/update a secret and mount it as ENV_VAR_NAME
+          put_secret () {
+            [ -z "$3" ] && return 0
+            printf '%s' "$3" | gcloud secrets create "$1" --data-file=- 2>/dev/null \
+              || printf '%s' "$3" | gcloud secrets versions add "$1" --data-file=-
+            gcloud secrets add-iam-policy-binding "$1" --member="serviceAccount:$RUN_SA" \
+              --role=roles/secretmanager.secretAccessor >/dev/null
+            SECRETS="${SECRETS:+$SECRETS,}$2=$1:latest"
+          }
+          put_secret nemotron-api-key NEMOTRON_API_KEY "$NEMOTRON_API_KEY"
+          put_secret gemini-api-key GEMINI_API_KEY "$GEMINI_API_KEY"
+          put_secret teacher-pin TEACHER_PIN "$TEACHER_PIN"
+          echo "SECRETS=$SECRETS" >> "$GITHUB_ENV"
+          # Vertex AI when no Gemini key is given (uses Cloud Run's service account, no key at all)
+          if [ -z "$GEMINI_API_KEY" ]; then USE_VERTEX=true; else USE_VERTEX=false; fi
+          echo "USE_VERTEX=$USE_VERTEX" >> "$GITHUB_ENV"
+
+      - name: Build and deploy
+        run: |
+          set -euo pipefail
+          ENV_VARS="USE_VERTEX_AI=${USE_VERTEX},GOOGLE_CLOUD_PROJECT=${{ secrets.GCP_PROJECT_ID }},GOOGLE_CLOUD_LOCATION=us-central1,FIRESTORE_ENABLED=true"
+          if [ -n "${{ vars.NEMOTRON_MODEL }}" ]; then ENV_VARS="$ENV_VARS,NEMOTRON_MODEL=${{ vars.NEMOTRON_MODEL }}"; fi
+          SECRET_FLAG=()
+          if [ -n "$SECRETS" ]; then SECRET_FLAG=(--set-secrets "$SECRETS"); fi
+          gcloud run deploy "$SERVICE" --source . --region "$REGION" --allow-unauthenticated \
+            --memory 1Gi --cpu 1 --timeout 300 --min-instances 0 --max-instances 3 \
+            --set-env-vars "$ENV_VARS" "${SECRET_FLAG[@]}"
+          URL="$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')"
+          echo "Live at: $URL"
+          curl -fsS "$URL/api/health"

@@ -250,3 +250,53 @@ def test_teacher_pin_protects_reports():
         assert client.get("/api/health").json()["teacher_pin_required"] is True
     finally:
         object.__setattr__(settings, "teacher_pin", "")
+
+
+# --- Gemini primary, Nemotron backup (honest labels) ---------------------------
+def test_nemotron_backup_only_for_text_and_labelled(monkeypatch):
+    def gemini_down(parts, schema, temperature):
+        raise gemini.GeminiError("429 quota exceeded")
+
+    seen = []
+
+    def fake_nemotron(prompt, schema, temperature):
+        seen.append(prompt[:20])
+        return FAKE_LECTURE
+
+    monkeypatch.setattr(gemini, "_gemini_json", gemini_down)
+    monkeypatch.setattr(gemini, "_nemotron_json", fake_nemotron)
+    monkeypatch.setattr(youtube, "fetch_transcript", lambda vid: "[00:01] hello class")
+    object.__setattr__(settings, "nemotron_api_key", "nv-test")
+    try:
+        # Video part is not text -> no backup for that call; captions (text) -> Nemotron answers.
+        r = client.post("/api/lecture", json={"url": "https://youtu.be/ggggggggggg", "refresh": True})
+        assert r.status_code == 200, r.text
+        assert r.json()["source"] == "nemotron-transcript"
+        assert len(seen) == 1
+        # Images never go to the text-only backup.
+        with pytest.raises(gemini.GeminiError):
+            gemini.generate_json([b"img-bytes-placeholder", "prompt"], object)
+        assert client.get("/api/health").json()["backup"]
+    finally:
+        object.__setattr__(settings, "nemotron_api_key", "")
+
+
+def test_nemotron_parses_think_tags_and_validates(monkeypatch):
+    import io
+    import json as _json
+    import urllib.request
+
+    from app.schemas import DoubtAI
+
+    reply = {"choices": [{"message": {"content": "<think>hmm</think>```json\n{\"answer\": \"A\", \"timestamp_sec\": 5, \"follow_up\": \"B\"}\n```"}}]}
+
+    class FakeResp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=0: FakeResp(_json.dumps(reply).encode()))
+    out = gemini._nemotron_json("q", DoubtAI, 0.2)
+    assert out == {"answer": "A", "timestamp_sec": 5, "follow_up": "B"}

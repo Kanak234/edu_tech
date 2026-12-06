@@ -24,6 +24,14 @@ const TABS = [
 
 const SESSION_KEY = 'vidya.lastLesson'
 
+// Honest label of WHO produced this study pack (Gemini primary, Nemotron backup, or sample).
+export function sourceLabel(source = '') {
+  if (source === 'demo') return 'Sample data'
+  const model = source.startsWith('nemotron') ? 'Nemotron (backup)' : 'Gemini'
+  const via = source.endsWith('transcript') ? 'captions' : source.endsWith('notes') ? 'notes' : source.endsWith('vision') ? 'photo' : 'video'
+  return `${model} · ${via}`
+}
+
 export default function LessonPage() {
   const { id } = useParams()
   const location = useLocation()
@@ -80,7 +88,7 @@ export default function LessonPage() {
         </div>
         <div className="chips">
           <span className={`chip ${lesson.source === 'demo' ? 'chip-warn' : 'chip-ok'}`}>
-            {lesson.source === 'demo' ? 'Sample data' : lesson.source === 'gemini-transcript' ? 'Gemini · captions' : 'Gemini · video'}
+            {sourceLabel(lesson.source)}
           </span>
           {lesson.cached && <span className="chip">⚡ cached</span>}
         </div>

@@ -1,5 +1,10 @@
 """
-gemini.py — the ONLY file that talks to Google Gemini.
+gemini.py — the ONLY file that talks to the AI models.
+PRIMARY: Google Gemini (video, images, text).
+BACKUP:  NVIDIA Nemotron — only for TEXT tasks, only when Gemini fails (quota/limit/outage).
+Every result carries "_provider" ("gemini" or "nemotron") so the app can show HONESTLY
+which model answered (callers turn it into the `source` label shown in the UI).
+
 
 WHY ONE FILE: if Google changes the SDK or we switch from an API key to Vertex AI,
 only this file changes. Tests also replace (mock) just this one function.
@@ -29,7 +34,7 @@ class GeminiError(RuntimeError):
 @lru_cache(maxsize=1)
 def _client():
     # lru_cache = create the client once and reuse it (creating it per request is slow).
-    if not settings.ai_configured:
+    if not settings.gemini_configured:
         raise GeminiError("Gemini is not configured (set GEMINI_API_KEY or USE_VERTEX_AI + GOOGLE_CLOUD_PROJECT).")
     from google import genai  # imported lazily so tests/demo mode run without the SDK set up
 
@@ -68,9 +73,60 @@ def _parse_json(text: str) -> dict[str, Any]:
 
 def generate_json(parts: list[Any], schema: type, *, temperature: float = 0.3) -> dict[str, Any]:
     """
-    Send `parts` (text / video / image) to Gemini and get back a dict that
-    follows `schema`. Low temperature (0.3) = consistent, factual answers.
+    Send `parts` (text / video / image) to Gemini and get back a dict that follows
+    `schema`. If Gemini fails and the request is TEXT-ONLY, retry once with Nemotron.
+    The returned dict has "_provider" = "gemini" | "nemotron".
     """
+    try:
+        return {**_gemini_json(parts, schema, temperature), "_provider": "gemini"}
+    except GeminiError as gem_err:
+        text_only = all(isinstance(p, str) for p in parts)
+        if not (text_only and settings.nemotron_configured):
+            raise
+        log.warning("Gemini failed (%s) — using Nemotron backup", gem_err)
+        return {**_nemotron_json("\n\n".join(parts), schema, temperature), "_provider": "nemotron"}
+
+
+def _nemotron_json(prompt: str, schema: type, temperature: float) -> dict[str, Any]:
+    """
+    Nemotron via NVIDIA's OpenAI-compatible /chat/completions endpoint (plain HTTPS, no SDK).
+    We paste the JSON schema into the instructions and VALIDATE the answer with Pydantic,
+    so a backup answer has exactly the same shape as a Gemini answer.
+    """
+    import urllib.request
+
+    schema_json = json.dumps(schema.model_json_schema())
+    body = json.dumps({
+        "model": settings.nemotron_model,
+        "temperature": temperature,
+        "max_tokens": 6000,
+        "messages": [
+            {"role": "system", "content": "You are a precise teacher. Reply with ONE valid JSON object only — "
+                                          "no markdown, no explanations — that matches this JSON Schema:\n" + schema_json},
+            {"role": "user", "content": prompt},
+        ],
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        f"{settings.nemotron_base_url}/chat/completions", data=body, method="POST",
+        headers={"Authorization": f"Bearer {settings.nemotron_api_key}", "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310 (configured https endpoint)
+            payload = json.loads(resp.read().decode("utf-8"))
+        text = payload["choices"][0]["message"]["content"] or ""
+    except Exception as exc:
+        raise GeminiError(f"Nemotron backup failed: {exc}") from exc
+    # Some reasoning models print <think>…</think> first — keep only the JSON object.
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    start, end = text.find("{"), text.rfind("}")
+    data = _parse_json(text[start:end + 1] if start != -1 and end > start else text)
+    try:
+        return schema.model_validate(data).model_dump()
+    except Exception as exc:
+        raise GeminiError(f"Nemotron returned JSON in the wrong shape: {exc}") from exc
+
+
+def _gemini_json(parts: list[Any], schema: type, temperature: float) -> dict[str, Any]:
     from google.genai import types
 
     try:

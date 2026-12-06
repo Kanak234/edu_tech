@@ -97,6 +97,8 @@ def health():
         "status": "ok",
         "ai_connected": settings.ai_configured and not settings.force_demo,
         "ai_backend": "vertex-ai" if settings.use_vertex else ("gemini-api" if settings.gemini_api_key else "none"),
+        "gemini": settings.gemini_configured,
+        "backup": settings.nemotron_model if settings.nemotron_configured else None,
         "model": settings.gemini_model,
         "storage": "firestore" if isinstance(store, FirestoreStore) else "file",
         "demo_mode": settings.force_demo or not settings.ai_configured,

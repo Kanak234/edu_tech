@@ -73,6 +73,7 @@ flowchart LR
 - **One container**: FastAPI serves the API **and** the built React app (one URL, one deploy).
 - **Structured output**: Pydantic schemas are passed to Gemini as `response_schema`, so the API returns valid JSON with no text parsing.
 - **Cache**: an analysed video is saved in Firestore, and the second open is instant.
+- **Gemini primary, Nemotron backup**: if Gemini hits a limit, text tasks (captions analysis, doubts) fall back to NVIDIA Nemotron, and the UI shows honestly which model answered.
 - **Demo mode**: if the AI or internet fails, every screen still works with clearly labelled sample data (`FORCE_DEMO=true`).
 
 ## Run locally (2 terminals)
@@ -94,12 +95,12 @@ Production-style (one server): `cd frontend && npm run build && cd ../backend &&
 ```bash
 bash deploy.sh YOUR_PROJECT_ID
 ```
-This enables the APIs, creates Firestore, grants Vertex AI access and deploys to Cloud Run (Mumbai). See [docs/DEPLOY.md](docs/DEPLOY.md).
+This enables the APIs, creates Firestore, grants Vertex AI access and deploys to Cloud Run (Mumbai). You can also deploy from **GitHub Actions** with keys kept in GitHub Secrets (`.github/workflows/deploy.yml`). See [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q    # 26 tests: link parsing, clamping, caching, fallback, NIDAN, rate limit
+cd backend && python -m pytest -q    # 28 tests: link parsing, clamping, caching, fallback, NIDAN, rate limit
 ```
 
 ## Project structure

@@ -92,10 +92,31 @@ class Settings:
     # WHY: without it anyone who knows the URL could read or delete the class data.
     teacher_pin: str = field(default_factory=lambda: os.getenv("TEACHER_PIN", "").strip())
 
+    # --- Nemotron BACKUP (NVIDIA, OpenAI-compatible API) ----------------------
+    # Used ONLY when Gemini fails (quota/limit/outage) and ONLY for text tasks
+    # (captions-based analysis, doubts). Nemotron cannot watch videos or read photos.
+    # The UI always shows honestly which model answered.
+    nemotron_api_key: str = field(default_factory=lambda: os.getenv("NEMOTRON_API_KEY", "").strip())
+    nemotron_base_url: str = field(
+        default_factory=lambda: os.getenv("NEMOTRON_BASE_URL", "https://integrate.api.nvidia.com/v1").strip().rstrip("/")
+    )
+    # Set this to the exact model id shown on build.nvidia.com (e.g. your Nemotron 3 Ultra id).
+    nemotron_model: str = field(
+        default_factory=lambda: os.getenv("NEMOTRON_MODEL", "nvidia/llama-3.3-nemotron-super-49b-v1").strip()
+    )
+
+    @property
+    def gemini_configured(self) -> bool:
+        return bool(self.gemini_api_key) or (self.use_vertex and bool(self.gcp_project))
+
+    @property
+    def nemotron_configured(self) -> bool:
+        return bool(self.nemotron_api_key and self.nemotron_model)
+
     @property
     def ai_configured(self) -> bool:
-        # True when at least one way of reaching Gemini is set up.
-        return bool(self.gemini_api_key) or (self.use_vertex and bool(self.gcp_project))
+        # True when at least one AI provider is set up (Gemini primary, Nemotron backup).
+        return self.gemini_configured or self.nemotron_configured
 
 
 settings = Settings()

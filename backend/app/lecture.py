@@ -159,6 +159,8 @@ def analyze_lecture(url: str, language: str = "english", refresh: bool = False, 
         except gemini.GeminiError as tr_err:
             raise LectureError(f"AI analysis failed: {tr_err}", status=502) from tr_err
 
+    provider = raw.pop("_provider", "gemini")
+    source = source.replace("gemini", provider)  # e.g. "nemotron-transcript" when the backup answered
     lesson = normalize(raw)
     if not lesson["notes"] and not lesson["quiz"]:
         raise LectureError("The AI could not build a study pack from this video. Please try another one.", status=502)
@@ -230,6 +232,7 @@ def ask_doubt(lesson_id: str, question: str, language: str = "english") -> dict[
                                        temperature=0.2)
         except gemini.GeminiError as exc:
             raise LectureError(f"Could not answer right now: {exc}", status=502) from exc
+    source = source.replace("gemini", raw.pop("_provider", "gemini"))
     ts = raw.get("timestamp_sec")
     return {"answer": str(raw.get("answer") or "")[:2000],
             "timestamp_sec": int(ts) if isinstance(ts, int) and ts >= 0 else -1,

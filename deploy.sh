@@ -49,6 +49,18 @@ else
   ENV_VARS="$ENV_VARS,USE_VERTEX_AI=true"
 fi
 
+# Optional text-only backup model: NEMOTRON_API_KEY=xxx NEMOTRON_MODEL=<id> bash deploy.sh <ID>
+if [[ -n "${NEMOTRON_API_KEY:-}" ]]; then
+  gcloud services enable secretmanager.googleapis.com
+  printf '%s' "$NEMOTRON_API_KEY" | gcloud secrets create nemotron-api-key --data-file=- 2>/dev/null \
+    || printf '%s' "$NEMOTRON_API_KEY" | gcloud secrets versions add nemotron-api-key --data-file=-
+  gcloud secrets add-iam-policy-binding nemotron-api-key --member="serviceAccount:$SA" \
+    --role=roles/secretmanager.secretAccessor >/dev/null
+  if [[ ${#SECRET_FLAG[@]} -gt 0 ]]; then SECRET_FLAG=(--set-secrets "GEMINI_API_KEY=gemini-api-key:latest,NEMOTRON_API_KEY=nemotron-api-key:latest")
+  else SECRET_FLAG=(--set-secrets "NEMOTRON_API_KEY=nemotron-api-key:latest"); fi
+  [[ -n "${NEMOTRON_MODEL:-}" ]] && ENV_VARS="$ENV_VARS,NEMOTRON_MODEL=$NEMOTRON_MODEL"
+fi
+
 echo "==> Building and deploying to Cloud Run ($REGION)"
 gcloud run deploy "$SERVICE" --source . --region "$REGION" --allow-unauthenticated \
   --memory 1Gi --cpu 1 --timeout 300 --min-instances 0 --max-instances 3 \

@@ -24,11 +24,12 @@ function StatusBadge() {
   }, [])
   if (!health) return <span className="badge">…</span>
   if (health.status !== 'ok') return <span className="badge badge-bad">Server offline</span>
-  return health.demo_mode ? (
-    <span className="badge badge-warn" title="No Gemini key configured — sample data only">Demo mode</span>
-  ) : (
-    <span className="badge badge-ok" title={`${health.ai_backend} · ${health.model} · ${health.storage}`}>
-      Gemini connected
+  if (health.demo_mode) return <span className="badge badge-warn" title="No AI key configured — sample data only">Demo mode</span>
+  // Honest status: which model is primary and whether a backup exists.
+  const label = health.gemini ? (health.backup ? 'Gemini + Nemotron backup' : 'Gemini connected') : 'Nemotron only'
+  return (
+    <span className="badge badge-ok" title={`${health.ai_backend} · ${health.model}${health.backup ? ` · backup: ${health.backup}` : ''} · ${health.storage}`}>
+      {label}
     </span>
   )
 }
