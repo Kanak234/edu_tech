@@ -93,9 +93,11 @@ def _check_rate(request: Request) -> None:
 # API routes
 # ---------------------------------------------------------------------------
 @app.get("/api/health")
-def health():
+def health(deep: bool = False):
+    # /api/health?deep=1 makes one TINY real call to Gemini and Nemotron and says exactly what is wrong
+    # (quota over / bad key / ok). Normal /api/health makes no AI call (it is polled by the UI).
     store = get_store()
-    return {
+    info = {
         "status": "ok",
         "ai_connected": settings.ai_configured and not settings.force_demo,
         "ai_backend": "vertex-ai" if settings.use_vertex else ("gemini-api" if settings.gemini_api_key else "none"),
@@ -106,6 +108,10 @@ def health():
         "demo_mode": settings.force_demo or not settings.ai_configured,
         "teacher_pin_required": bool(settings.teacher_pin),
     }
+    if deep:
+        from . import gemini
+        info["live"] = gemini.ping()
+    return info
 
 
 @app.get("/api/simulations")

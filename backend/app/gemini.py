@@ -95,24 +95,41 @@ def _nemotron_json(prompt: str, schema: type, temperature: float) -> dict[str, A
     """
     import urllib.request
 
+    import urllib.error
+
     schema_json = json.dumps(schema.model_json_schema())
-    body = json.dumps({
-        "model": settings.nemotron_model,
-        "temperature": temperature,
-        "max_tokens": 6000,
-        "messages": [
-            {"role": "system", "content": "You are a precise teacher. Reply with ONE valid JSON object only — "
-                                          "no markdown, no explanations — that matches this JSON Schema:\n" + schema_json},
-            {"role": "user", "content": prompt},
-        ],
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        f"{settings.nemotron_base_url}/chat/completions", data=body, method="POST",
-        headers={"Authorization": f"Bearer {settings.nemotron_api_key}", "Content-Type": "application/json"},
-    )
+
+    def call(no_thinking: bool) -> dict:
+        msg = {
+            "model": settings.nemotron_model,
+            "temperature": temperature,
+            "max_tokens": 4000,
+            "messages": [
+                # "detailed thinking off" = NVIDIA's switch to skip the long reasoning phase. WHY: with
+                # thinking on, the big model takes 60 s+ and Vercel kills the request (504).
+                {"role": "system", "content": ("detailed thinking off\n" if no_thinking else "")
+                    + "You are a precise teacher. Reply with ONE valid JSON object only — "
+                      "no markdown, no explanations — that matches this JSON Schema:\n" + schema_json},
+                {"role": "user", "content": prompt},
+            ],
+        }
+        if no_thinking:
+            msg["chat_template_kwargs"] = {"enable_thinking": False, "thinking": False}  # Nemotron 3 switch
+        req = urllib.request.Request(
+            f"{settings.nemotron_base_url}/chat/completions", data=json.dumps(msg).encode("utf-8"), method="POST",
+            headers={"Authorization": f"Bearer {settings.nemotron_api_key}", "Content-Type": "application/json"},
+        )
+        # timeout < Vercel's 60 s cap, so we fail cleanly (offline pack) instead of a 504 page.
+        with urllib.request.urlopen(req, timeout=settings.nemotron_timeout) as resp:  # noqa: S310
+            return json.loads(resp.read().decode("utf-8"))
+
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310 (configured https endpoint)
-            payload = json.loads(resp.read().decode("utf-8"))
+        try:
+            payload = call(no_thinking=True)
+        except urllib.error.HTTPError as http_err:
+            if http_err.code != 400:
+                raise
+            payload = call(no_thinking=False)  # this model does not know the switch — plain call
         text = payload["choices"][0]["message"]["content"] or ""
     except Exception as exc:
         raise GeminiError(f"Nemotron backup failed: {exc}") from exc
@@ -124,6 +141,39 @@ def _nemotron_json(prompt: str, schema: type, temperature: float) -> dict[str, A
         return schema.model_validate(data).model_dump()
     except Exception as exc:
         raise GeminiError(f"Nemotron returned JSON in the wrong shape: {exc}") from exc
+
+
+def ping() -> dict[str, Any]:
+    """Tiny live check of both AIs for /api/health?deep=1 — tells 'quota over' from 'bad key'."""
+    from .lecture import short_reason  # lazy: lecture imports this module
+    out: dict[str, Any] = {}
+    try:
+        from google.genai import types
+        _client().models.generate_content(model=settings.gemini_model, contents=["Reply with: ok"],
+                                          config=types.GenerateContentConfig(max_output_tokens=5))
+        out["gemini"] = "ok"
+    except Exception as exc:
+        out["gemini"] = short_reason(exc)
+    if not settings.nemotron_configured:
+        out["nemotron"] = "not configured"
+        return out
+    import time
+    import urllib.request
+    t0 = time.time()
+    try:
+        req = urllib.request.Request(
+            f"{settings.nemotron_base_url}/chat/completions", method="POST",
+            data=json.dumps({"model": settings.nemotron_model, "max_tokens": 5,
+                             "messages": [{"role": "system", "content": "detailed thinking off"},
+                                          {"role": "user", "content": "Reply with: ok"}]}).encode("utf-8"),
+            headers={"Authorization": f"Bearer {settings.nemotron_api_key}", "Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:  # noqa: S310
+            resp.read()
+        out["nemotron"] = f"ok ({time.time() - t0:.1f}s)"
+    except Exception as exc:
+        out["nemotron"] = str(exc)[:160]
+    return out
 
 
 def _gemini_json(parts: list[Any], schema: type, temperature: float) -> dict[str, Any]:

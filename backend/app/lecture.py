@@ -44,14 +44,18 @@ class LectureError(Exception):
         self.status = status
 
 
-def build_prompt(language: str, transcript: str | None = None) -> str:
+def build_prompt(language: str, transcript: str | None = None, title: str | None = None) -> str:
     # The prompt is the "brain" of the product: it tells Gemini exactly what a
     # good study pack looks like. Keep rules numbered and concrete.
-    source = (
-        "Below is the TRANSCRIPT of a YouTube lecture with [mm:ss] time markers."
-        if transcript
-        else "Watch the attached YouTube lecture video (audio + visuals, including board/slides)."
-    )
+    if transcript:
+        source = "Below is the TRANSCRIPT of a YouTube lecture with [mm:ss] time markers."
+    elif title:
+        # Last fallback: video AND captions are unreachable, only the video's title is known.
+        source = (f'Only the TITLE of a YouTube lecture is known: "{title}". Build the study pack for the topic '
+                  "this title names, at the level a student watching it would need. You have NOT seen the video, "
+                  "so set every timestamp_sec / start_sec to 0.")
+    else:
+        source = "Watch the attached YouTube lecture video (audio + visuals, including board/slides)."
     return f"""You are an expert teacher who turns lecture videos into a study pack for Indian college/school students.
 {source}
 
@@ -118,6 +122,20 @@ def normalize(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def short_reason(err: Exception) -> str:
+    """One-line, key-free reason for an AI failure, shown in the error so we can tell
+    'quota over' from 'bad key' from 'video blocked' without opening server logs."""
+    msg = str(err)
+    low = msg.lower()
+    if "429" in msg or "resource_exhausted" in low or "quota" in low:
+        return "Gemini free quota used up (429) - wait a minute or use another key"
+    if "api key" in low or "api_key" in low or "permission_denied" in low or "403" in msg:
+        return "Gemini API key rejected - check GEMINI_API_KEY on Vercel"
+    if "not found" in low and "model" in low:
+        return "Gemini model name not available for this key"
+    return msg[:160]
+
+
 def analyze_lecture(url: str, language: str = "english", refresh: bool = False, demo: bool = False) -> dict[str, Any]:
     video_id = youtube.parse_video_id(url)
     if not video_id:
@@ -148,16 +166,20 @@ def analyze_lecture(url: str, language: str = "english", refresh: bool = False, 
         raw = gemini.generate_json([gemini.youtube_part(canonical), build_prompt(language)], LectureAI)
     except gemini.GeminiError as video_err:
         log.warning("Video analysis failed for %s (%s) — trying transcript", video_id, video_err)
+        # Fallback 1: captions (text) — works with Gemini OR Nemotron.
         transcript = youtube.fetch_transcript(video_id)
-        if not transcript:
+        # Fallback 2: only the video title (YouTube oEmbed) — topic-level pack, clearly labelled in the UI.
+        title = None if transcript else youtube.fetch_title(video_id)
+        if not transcript and not title:
             raise LectureError(
-                "Could not analyse this video (it may be private, age-restricted, too long, or have no captions). "
-                "Try another lecture or a shorter video.", status=502) from video_err
-        source = "gemini-transcript"
+                "Could not open this video (private, age-restricted or blocked). Try another lecture, or use "
+                f"Class 6–12 to study the topic. [reason: {short_reason(video_err)}]", status=502) from video_err
+        source = "gemini-transcript" if transcript else "gemini-title"
         try:
-            raw = gemini.generate_json([build_prompt(language, transcript)], LectureAI)
+            raw = gemini.generate_json([build_prompt(language, transcript, title)], LectureAI)
         except gemini.GeminiError as tr_err:
-            raise LectureError(f"AI analysis failed: {tr_err}", status=502) from tr_err
+            raise LectureError(f"AI is busy right now. Please try again in a minute. [reason: {short_reason(tr_err)}]",
+                               status=502) from tr_err
 
     provider = raw.pop("_provider", "gemini")
     source = source.replace("gemini", provider)  # e.g. "nemotron-transcript" when the backup answered

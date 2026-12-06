@@ -104,6 +104,9 @@ class Settings:
     nemotron_model: str = field(
         default_factory=lambda: os.getenv("NEMOTRON_MODEL", "nvidia/llama-3.3-nemotron-super-49b-v1").strip()
     )
+    # Seconds to wait for the backup. Kept under Vercel's 60 s cap so a slow answer becomes a clean
+    # fallback (offline pack / clear error) instead of a 504 "timed out" page.
+    nemotron_timeout: float = field(default_factory=lambda: float(os.getenv("NEMOTRON_TIMEOUT", "40")))
 
     @property
     def gemini_configured(self) -> bool:
