@@ -378,3 +378,11 @@ kbd { font-family: inherit; font-size: 0.75rem; padding: 0.05rem 0.4rem; border:
 .steps3 li > span { min-width: 0; }
 .lang-toggle { cursor: pointer; font-weight: 700; min-width: 44px; background: transparent; color: var(--text); border: 1px solid var(--line); }
 .answer-text { white-space: pre-line; font-size: 1.02rem; line-height: 1.6; }
+
+/* ---- Time Map: info card under the map ---- */
+.region-info { margin-top: 10px; }
+.region-info h3 { margin: 0; }
+.region-info .row-between { gap: 8px; flex-wrap: wrap; }
+.spinner-inline { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(127,127,127,.3); border-top-color: var(--accent, #7c5cff); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.world-map .region.official { opacity: 1; fill-opacity: 1; }

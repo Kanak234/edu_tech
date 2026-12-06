@@ -6,8 +6,19 @@
 // loaded at runtime straight from GitHub — we do not copy it into this repo. Borders are
 // approximate (especially for ancient times), which the page says clearly.
 // DRAWING: our own equirectangular SVG (x = longitude, y = −latitude) — no map library needed.
+//
+// INDIA'S OFFICIAL BOUNDARY (legal requirement in India): for every era after independence the
+// map draws India with the boundary published by the Government of India / Survey of India — all
+// of Jammu & Kashmir and Ladakh, including the areas under Pakistani and Chinese occupation, are
+// shown inside India. The outline comes from DataMeet India's "india-composite" dataset (CC BY 4.0),
+// simplified and stored in /public/maps/india-official.geojson. It is drawn ON TOP of the
+// historical data so no other country's shape can cut into it.
+//
+// TAP A REGION: shows a card right under the map with the period + a short summary. Big empires
+// come from timemapInfo.js (offline); any other region is explained by POST /api/region (AI, cached).
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { localInfo } from '../timemapInfo.js'
 
 const DATA_URL = (key) => `https://raw.githubusercontent.com/aourednik/historical-basemaps/master/geojson/world_${key}.geojson`
 
@@ -28,10 +39,14 @@ const ERAS = [
   { key: '1871', label: '1871', note: 'Germany and Italy are unified — the age of nationalism in Europe. India is under direct British Crown rule after 1858.' },
   { key: '1914', label: '1914', note: 'World War I begins. European empires control most of Africa and Asia; India is part of the British Empire.' },
   { key: '1938', label: '1938', note: 'Nazi Germany expands; World War II begins in 1939. The Indian national movement is at its height.' },
-  { key: '1945', label: '1945', note: 'World War II ends and the United Nations is founded. India becomes independent two years later (1947).' },
+  { key: '1945', label: '1945', note: 'World War II ends and the United Nations is founded. India becomes independent two years later (1947). (This map already shows the post-1947 countries of South Asia.)' },
   { key: '1960', label: '1960', note: 'Cold War between the USA and USSR; India leads the Non-Aligned Movement; many African countries win independence (1960).' },
-  { key: '2010', label: '2010', note: 'Present-day countries (approximate borders).' },
+  { key: '2010', label: '2010', note: 'Present-day countries. India is shown with its official boundary as published by the Government of India.' },
 ]
+// Eras in which independent India exists on the map → draw the official boundary.
+const OFFICIAL_INDIA_ERAS = new Set(['1945', '1960', '2010'])
+const OFFICIAL_INDIA_URL = '/maps/india-official.geojson'
+let officialIndia = null // loaded once, shared by all eras
 
 const W = 1000
 const H = 500
@@ -64,12 +79,42 @@ export default function MapPage() {
   const [hover, setHover] = useState(null)
   const [picked, setPicked] = useState(null)
   const [view, setView] = useState('World')
+  const [info, setInfo] = useState(null) // {title, period, summary, india_link, source} for the tapped region
+  const [infoLoading, setInfoLoading] = useState(false)
+  const [india, setIndia] = useState(null)
   const era = ERAS[idx]
+  const useOfficialIndia = OFFICIAL_INDIA_ERAS.has(era.key)
+
+  // Load India's official outline once (same-origin file, cached offline by the service worker).
+  useEffect(() => {
+    if (!useOfficialIndia || india) return
+    officialIndia = officialIndia || fetch(OFFICIAL_INDIA_URL).then((r) => r.json())
+    officialIndia.then(setIndia).catch(() => { officialIndia = null })
+  }, [useOfficialIndia, india])
+
+  // Tap → built-in facts first (instant, offline), otherwise ask the server (AI, cached).
+  const pick = (s) => {
+    setPicked(s)
+    const known = localInfo(s.name)
+    if (known) { setInfo(known); setInfoLoading(false); return }
+    if (!s.name) { setInfo({ title: 'Unnamed / uninhabited', period: era.label, summary: 'No state is recorded here in the map data for this time.', india_link: '' }); return }
+    setInfo(null)
+    setInfoLoading(true)
+    fetch('/api/region', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: s.name, ruler: s.ruler || '', era: era.label, era_note: era.note }),
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+      .then((d) => setInfo(d))
+      .catch(() => setInfo({ title: s.name, period: `Shown as it was in ${era.label}`, summary: s.ruler && s.ruler !== s.name ? `Part of / ruled by ${s.ruler}.` : 'Details need internet — connect and tap again.', india_link: '' }))
+      .finally(() => setInfoLoading(false))
+  }
 
   useEffect(() => {
     let alive = true
     setError('')
     setPicked(null)
+    setInfo(null)
     const load = cache.get(era.key) || fetch(DATA_URL(era.key)).then((r) => { if (!r.ok) throw new Error(r.status); return r.json() })
     cache.set(era.key, load)
     setData(null)
@@ -78,9 +123,17 @@ export default function MapPage() {
     return () => { alive = false }
   }, [era.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const shapes = useMemo(() => (data?.features || []).map((f, i) => ({
-    i, name: f.properties?.NAME || '', ruler: f.properties?.SUBJECTO || '', d: geomPath(f.geometry),
-  })).filter((s) => s.d), [data])
+  const shapes = useMemo(() => {
+    let list = (data?.features || []).map((f, i) => ({
+      i, name: f.properties?.NAME || '', ruler: f.properties?.SUBJECTO || '', d: geomPath(f.geometry),
+    })).filter((s) => s.d)
+    if (useOfficialIndia && india) {
+      // Replace the dataset's India with the official outline, drawn LAST (on top of neighbours).
+      list = list.filter((s) => s.name !== 'India')
+      list.push({ i: 'india-official', name: 'India', ruler: 'India', d: geomPath(india.geometry), official: true })
+    }
+    return list
+  }, [data, india, useOfficialIndia])
 
   const graticule = useMemo(() => {
     const lines = []
@@ -118,29 +171,37 @@ export default function MapPage() {
             <path d={graticule} className="graticule" />
             {!data && !error && <text x={W / 2} y={H / 2} textAnchor="middle" className="map-loading">Loading map…</text>}
             {shapes.map((s) => (
-              <path key={s.i} d={s.d} fill={colorFor(s.name)} className={`region ${picked?.i === s.i ? 'picked' : ''}`}
-                onMouseEnter={() => setHover(s)} onMouseLeave={() => setHover(null)} onClick={() => setPicked(s)}>
+              <path key={s.i} d={s.d} fill={colorFor(s.name)} className={`region ${s.official ? 'official' : ''} ${picked?.i === s.i ? 'picked' : ''}`}
+                onMouseEnter={() => setHover(s)} onMouseLeave={() => setHover(null)} onClick={() => pick(s)}>
                 <title>{s.name || 'Unnamed / uninhabited'}</title>
               </path>
             ))}
           </svg>
+          {/* Info card right under the map — so on a phone the answer appears where you tapped. */}
+          <div className="region-info card" aria-live="polite">
+            {!picked && <p className="muted">👆 Tap any region on the map to see <b>when</b> it existed and <b>what</b> it was.</p>}
+            {picked && infoLoading && <p className="muted"><span className="spinner-inline" /> Finding out about {picked.name}…</p>}
+            {picked && info && (
+              <>
+                <div className="row-between">
+                  <h3>{info.title}</h3>
+                  <span className="chip">{info.period}</span>
+                </div>
+                <p>{info.summary}</p>
+                {info.india_link && <p className="muted small">🇮🇳 {info.india_link}</p>}
+                {picked.ruler && picked.ruler !== picked.name && <p className="muted small">Part of / ruled by: {picked.ruler}</p>}
+              </>
+            )}
+          </div>
           <p className="muted small">
             Borders are approximate, especially in ancient times. Data: historical-basemaps by A. Ourednik (GPL-3.0), loaded from GitHub.
+            {useOfficialIndia && <> India&apos;s boundary: official boundary as per the Government of India (Survey of India) — outline from <a href="https://github.com/datameet/maps" target="_blank" rel="noopener noreferrer">DataMeet India</a> (CC BY 4.0).</>}
           </p>
         </div>
         <aside className="stack">
           <div className="card">
             <h3>What was happening</h3>
             <p>{era.note}</p>
-          </div>
-          <div className="card">
-            <h3>Selected region</h3>
-            {picked ? (
-              <>
-                <p><strong>{picked.name || 'Unnamed / uninhabited'}</strong></p>
-                {picked.ruler && picked.ruler !== picked.name && <p className="muted small">Part of / ruled by: {picked.ruler}</p>}
-              </>
-            ) : <p className="muted">Tap a region on the map.</p>}
           </div>
           <div className="card">
             <h3>Try this</h3>

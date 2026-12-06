@@ -134,3 +134,11 @@ class NidanAI(BaseModel):
     practice: list[PracticeAI]
     teacher_tip: str
     parent_message_hindi: str = Field(description="2-3 simple Hindi sentences for the parent, in Roman script")
+
+
+class RegionRequest(BaseModel):
+    """Time Map: a tapped region (name from the map data) and the era being shown."""
+    name: str = Field(max_length=120)
+    ruler: str = Field(default="", max_length=120)
+    era: str = Field(max_length=20)
+    era_note: str = Field(default="", max_length=400)

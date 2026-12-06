@@ -32,7 +32,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import curriculum, lecture, nidan
 from .config import settings
-from .schemas import DoubtRequest, TopicRequest
+from .schemas import DoubtRequest, RegionRequest, TopicRequest
 from .simulations import catalog_for_client
 from .storage import FirestoreStore, get_store
 
@@ -139,6 +139,16 @@ def topic_pack(body: TopicRequest, request: Request):
         return curriculum.study_pack(body.topic_id, body.language, refresh=body.refresh)
     except lecture.LectureError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
+
+
+@app.post("/api/region")
+def region(body: RegionRequest, request: Request):
+    # Time Map: tap a region -> period + short summary (AI, cached per region+era).
+    from . import timemap
+    cached = timemap.get_store().get(timemap.COLLECTION, timemap._key(body.name, body.era))
+    if not cached:
+        _check_rate(request)  # only AI calls count against the rate limit
+    return timemap.region_info(body.name, body.ruler, body.era, body.era_note)
 
 
 @app.get("/api/lecture/{lesson_id}")
