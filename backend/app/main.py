@@ -53,13 +53,24 @@ app.add_middleware(
 # ---------------------------------------------------------------------------
 # Security headers on every response (basic web hardening checklist).
 # ---------------------------------------------------------------------------
+# Content-Security-Policy (SEC-07): the browser may load code only from our own site; styles/fonts
+# also from Google Fonts; data only from our API and the Time Map border files on GitHub.
+# The SAME policy is set for the static site in vercel.json — keep the two in sync.
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; "
+       "connect-src 'self' https://raw.githubusercontent.com; worker-src 'self'; manifest-src 'self'; "
+       "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'")
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
+    response.headers.setdefault("Content-Security-Policy", CSP)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
-    response.headers.setdefault("Permissions-Policy", "camera=(self), microphone=()")
+    # camera for NIDAN worksheet photos, microphone for 🎤 voice doubts — our own site only
+    response.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(self), geolocation=()")
     # Cloud Run serves HTTPS; HSTS tells browsers to always use HTTPS.
     if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
@@ -75,8 +86,19 @@ _hits: dict[str, deque] = defaultdict(deque)
 _hits_lock = threading.Lock()
 
 
+def _client_ip(request: Request) -> str:
+    """Real client IP for rate limiting (SEC-04). The LEFT-most X-Forwarded-For entry can be typed
+    by anyone, so we never trust it: Vercel's own header first, else the RIGHT-most XFF entry
+    (added by the platform's load balancer), else the socket address."""
+    if v := request.headers.get("x-vercel-forwarded-for"):
+        return v.split(",")[0].strip()
+    if xff := request.headers.get("x-forwarded-for"):
+        return xff.split(",")[-1].strip()
+    return request.client.host if request.client else "?"
+
+
 def _check_rate(request: Request) -> None:
-    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
+    ip = _client_ip(request)
     now = time.time()
     with _hits_lock:
         window = _hits[ip]
@@ -91,24 +113,30 @@ def _check_rate(request: Request) -> None:
 # API routes
 # ---------------------------------------------------------------------------
 @app.get("/api/health")
-def health(deep: bool = False):
-    # /api/health?deep=1 makes one TINY real call to Gemini and Nemotron and says exactly what is wrong
-    # (quota over / bad key / ok). Normal /api/health makes no AI call (it is polled by the UI).
-    store = get_store()
+def health(request: Request, deep: bool = False, x_teacher_pin: str | None = Header(default=None)):
+    # PUBLIC part = only on/off flags the UI badge needs (SEC-03: no model names, no storage details).
     info = {
         "status": "ok",
         "ai_connected": settings.ai_configured and not settings.force_demo,
-        "ai_backend": "vertex-ai" if settings.use_vertex else ("gemini-api" if settings.gemini_api_key else "none"),
         "gemini": settings.gemini_configured,
-        "backup": settings.nemotron_model if settings.nemotron_configured else None,
-        "model": settings.gemini_model,
-        "storage": "firestore" if isinstance(store, FirestoreStore) else "file",
+        "backup": settings.nemotron_configured,
         "demo_mode": settings.force_demo or not settings.ai_configured,
-        "teacher_pin_required": bool(settings.teacher_pin),
+        "teacher_pin_required": True,
     }
     if deep:
+        # /api/health?deep=1 makes one tiny REAL call to every AI model (uses quota), so it is
+        # teacher-only (X-Teacher-Pin header) and rate-limited. The Teacher dashboard has a button for it.
+        _check_teacher_pin(x_teacher_pin, request)
+        _check_rate(request)
         from . import gemini
-        info["live"] = gemini.ping()
+        store = get_store()
+        info.update({
+            "ai_backend": "vertex-ai" if settings.use_vertex else ("gemini-api" if settings.gemini_api_key else "none"),
+            "model": settings.gemini_model,
+            "backup_model": settings.nemotron_model if settings.nemotron_configured else None,
+            "storage": "firestore" if isinstance(store, FirestoreStore) else "file",
+            "live": gemini.ping(),
+        })
     return info
 
 
@@ -188,22 +216,35 @@ async def diagnose(
         raise HTTPException(exc.status, str(exc)) from exc
 
 
-def _check_teacher_pin(pin: str | None) -> None:
+MIN_PIN_LEN = 6
+
+
+def _teacher_ok(pin: str | None) -> bool:
     # compare_digest = constant-time compare, so the PIN can't be guessed by timing.
-    if settings.teacher_pin and not hmac.compare_digest((pin or "").encode(), settings.teacher_pin.encode()):
+    return len(settings.teacher_pin) >= MIN_PIN_LEN and hmac.compare_digest((pin or "").encode(), settings.teacher_pin.encode())
+
+
+def _check_teacher_pin(pin: str | None, request: Request | None = None) -> None:
+    """FAIL CLOSED (security report SEC-01): if no strong TEACHER_PIN is set on the server, the
+    children's reports stay locked for everybody — never open by default."""
+    if len(settings.teacher_pin) < MIN_PIN_LEN:
+        raise HTTPException(503, f"Teacher dashboard is locked: the server has no TEACHER_PIN (min {MIN_PIN_LEN} characters) yet.")
+    if not _teacher_ok(pin):
+        if request is not None:
+            _check_rate(request)  # wrong guesses count against the rate limit (slows brute force)
         raise HTTPException(401, "Teacher PIN required.")
 
 
 @app.get("/api/nidan/reports")
-def nidan_reports(x_teacher_pin: str | None = Header(default=None)):
-    _check_teacher_pin(x_teacher_pin)
+def nidan_reports(request: Request, x_teacher_pin: str | None = Header(default=None)):
+    _check_teacher_pin(x_teacher_pin, request)
     reports = nidan.list_reports()
     return {"reports": reports, "summary": nidan.class_summary(reports)}
 
 
 @app.delete("/api/nidan/reports/{report_id}")
-def delete_nidan_report(report_id: str, x_teacher_pin: str | None = Header(default=None)):
-    _check_teacher_pin(x_teacher_pin)
+def delete_nidan_report(report_id: str, request: Request, x_teacher_pin: str | None = Header(default=None)):
+    _check_teacher_pin(x_teacher_pin, request)
     if not nidan.delete_report(report_id):
         raise HTTPException(404, "Report not found.")
     return {"deleted": report_id}

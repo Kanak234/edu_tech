@@ -113,18 +113,28 @@ def test_video_routes_are_gone():
     assert client.get("/api/lectures/recent").status_code == 404
 
 
-def test_nidan_diagnosis_and_dashboard(fake_gemini):
-    files = {"photo": ("sheet.png", b"\x89PNG fake", "image/png")}
+T = {"X-Teacher-Pin": "teacher-pin-1"}  # used by the dashboard tests below
+
+
+@pytest.fixture
+def teacher_pin():
+    object.__setattr__(settings, "teacher_pin", T["X-Teacher-Pin"])
+    yield
+    object.__setattr__(settings, "teacher_pin", "")
+
+
+def test_nidan_diagnosis_and_dashboard(fake_gemini, teacher_pin):
+    files = {"photo": ("sheet.png", b"\x89PNG\r\n\x1a\n fake-pixels", "image/png")}
     r = client.post("/api/nidan", files=files, data={"student": "Aarav", "grade": "3", "subject": "subtraction"})
     assert r.status_code == 200, r.text
     rep = r.json()
     assert rep["score"] == {"correct": 1, "total": 3}
     # Pattern counts are recomputed from items (AI said 99, real count is 2).
     assert rep["error_patterns"] == [{"error_type": "smaller_from_larger", "count": 2, "description": "borrowing"}]
-    dash = client.get("/api/nidan/reports").json()
+    dash = client.get("/api/nidan/reports", headers=T).json()
     assert dash["summary"]["columns"][0] == "smaller_from_larger"
-    assert client.delete(f"/api/nidan/reports/{rep['id']}").status_code == 200
-    assert client.delete(f"/api/nidan/reports/{rep['id']}").status_code == 404
+    assert client.delete(f"/api/nidan/reports/{rep['id']}", headers=T).status_code == 200
+    assert client.delete(f"/api/nidan/reports/{rep['id']}", headers=T).status_code == 404
 
 
 def test_nidan_rejects_bad_file(fake_gemini):
@@ -132,11 +142,11 @@ def test_nidan_rejects_bad_file(fake_gemini):
     assert r.status_code == 400
 
 
-def test_nidan_demo_not_saved():
-    before = len(client.get("/api/nidan/reports").json()["reports"])
+def test_nidan_demo_not_saved(teacher_pin):
+    before = len(client.get("/api/nidan/reports", headers=T).json()["reports"])
     r = client.post("/api/nidan", data={"demo": "true"})
     assert r.status_code == 200 and r.json()["source"] == "demo"
-    assert len(client.get("/api/nidan/reports").json()["reports"]) == before
+    assert len(client.get("/api/nidan/reports", headers=T).json()["reports"]) == before
 
 
 def test_demo_when_ai_not_configured(monkeypatch):
@@ -196,11 +206,11 @@ def test_doubt_validates_question():
 
 # --- Teacher PIN --------------------------------------------------------------
 def test_teacher_pin_protects_reports():
-    object.__setattr__(settings, "teacher_pin", "4321")
+    object.__setattr__(settings, "teacher_pin", "432198")
     try:
         assert client.get("/api/nidan/reports").status_code == 401
         assert client.get("/api/nidan/reports", headers={"X-Teacher-Pin": "0000"}).status_code == 401
-        assert client.get("/api/nidan/reports", headers={"X-Teacher-Pin": "4321"}).status_code == 200
+        assert client.get("/api/nidan/reports", headers={"X-Teacher-Pin": "432198"}).status_code == 200
         assert client.delete("/api/nidan/reports/abc").status_code == 401
         assert client.get("/api/health").json()["teacher_pin_required"] is True
     finally:
@@ -320,3 +330,63 @@ def test_region_info_offline_fallback():
         assert r.status_code == 200 and "Big Empire" in r.json()["summary"]
     finally:
         object.__setattr__(settings, "gemini_api_key", "test-key")
+
+
+# --- Security fixes from Kaushal's security report (v1.5) ----------------------------
+def test_teacher_reports_fail_closed_without_pin():
+    # SEC-01: no TEACHER_PIN on the server -> reports are LOCKED for everyone (not open).
+    object.__setattr__(settings, "teacher_pin", "")
+    assert client.get("/api/nidan/reports").status_code == 503
+    assert client.delete("/api/nidan/reports/abc").status_code == 503
+    object.__setattr__(settings, "teacher_pin", "123")  # too short = treated as not set
+    assert client.get("/api/nidan/reports", headers={"X-Teacher-Pin": "123"}).status_code == 503
+    object.__setattr__(settings, "teacher_pin", "")
+
+
+def test_wrong_pin_rejected_and_right_pin_works():
+    object.__setattr__(settings, "teacher_pin", "s3cret-pin")
+    try:
+        assert client.get("/api/nidan/reports").status_code == 401
+        assert client.get("/api/nidan/reports", headers={"X-Teacher-Pin": "nope"}).status_code == 401
+        assert client.get("/api/nidan/reports", headers={"X-Teacher-Pin": "s3cret-pin"}).status_code == 200
+    finally:
+        object.__setattr__(settings, "teacher_pin", "")
+
+
+def test_public_health_is_minimal_and_deep_needs_pin():
+    # SEC-03: no model names / storage in the public response; deep check is teacher-only.
+    h = client.get("/api/health").json()
+    assert "model" not in h and "storage" not in h and "ai_backend" not in h
+    assert isinstance(h["backup"], bool)
+    object.__setattr__(settings, "teacher_pin", "s3cret-pin")
+    try:
+        assert client.get("/api/health?deep=1").status_code == 401
+    finally:
+        object.__setattr__(settings, "teacher_pin", "")
+
+
+def test_fake_image_rejected():
+    # SEC-05: a text file renamed .png must be refused even if the browser says image/png.
+    from app import nidan
+    assert nidan.sniff_image(b"\x89PNG\r\n\x1a\n....") == "image/png"
+    assert nidan.sniff_image(b"\xff\xd8\xff\xe0") == "image/jpeg"
+    assert nidan.sniff_image(b"hello world") is None
+    r = client.post("/api/nidan", files={"photo": ("x.png", b"not really an image", "image/png")},
+                    data={"student": "A", "grade": "3", "subject": "auto"})
+    assert r.status_code == 400 and "not a real" in r.json()["detail"]
+
+
+def test_security_headers_present():
+    r = client.get("/api/health")
+    assert "default-src 'self'" in r.headers["content-security-policy"]
+    assert "microphone=(self)" in r.headers["permissions-policy"]  # voice doubts must keep working
+
+
+def test_old_reports_are_deleted_after_retention():
+    import time as _t
+    from app import nidan
+    from app.storage import get_store
+    store = get_store()
+    store.put(nidan.COLLECTION, "oldone", {"id": "oldone", "student": "X", "created_at": _t.time() - 400 * 86400})
+    ids = [r["id"] for r in nidan.list_reports()]
+    assert "oldone" not in ids and store.get(nidan.COLLECTION, "oldone") is None

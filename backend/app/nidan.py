@@ -109,6 +109,11 @@ def diagnose(image: bytes, mime_type: str, *, student: str = "", grade: str = ""
             raise NidanError("Please upload a JPG, PNG or WEBP photo of the worksheet.")
         if not image:
             raise NidanError("The uploaded photo is empty.")
+        # SEC-05: don't trust the browser's label — check the file's real first bytes ("magic number").
+        real = sniff_image(image)
+        if real is None:
+            raise NidanError("This file is not a real JPG, PNG or WEBP image.")
+        mime_type = real
         if len(image) > settings.max_image_mb * 1024 * 1024:
             raise NidanError(f"Photo is too large (max {settings.max_image_mb} MB).", status=413)
         try:
@@ -127,8 +132,29 @@ def diagnose(image: bytes, mime_type: str, *, student: str = "", grade: str = ""
     return report
 
 
+def sniff_image(data: bytes) -> str | None:
+    """Return the true image type from its signature bytes, or None if it is not JPG/PNG/WEBP."""
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
 def list_reports(limit: int = 100) -> list[dict[str, Any]]:
-    return get_store().list(COLLECTION, limit=limit)
+    """Reports for the dashboard. Reports older than REPORT_RETENTION_DAYS are deleted here
+    automatically (SEC-06 retention), so children's data is not kept forever."""
+    store = get_store()
+    cutoff = time.time() - settings.report_retention_days * 86400
+    keep = []
+    for r in store.list(COLLECTION, limit=limit):
+        if r.get("created_at", time.time()) < cutoff:
+            store.delete(COLLECTION, r["id"])
+        else:
+            keep.append(r)
+    return keep
 
 
 def class_summary(reports: list[dict[str, Any]]) -> dict[str, Any]:

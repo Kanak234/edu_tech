@@ -55,7 +55,8 @@ Known gaps are listed honestly in [docs/GAPS.md](docs/GAPS.md).
 |---|---|
 | ![BST](docs/screenshots/lab_bst.png) | ![NIDAN](docs/screenshots/nidan.png) |
 
-### v1.5 — more labs, official India map (6 Dec 2026)
+### v1.5 — more labs, official India map, security fixes (6 Dec 2026)
+- **Security (from Kaushal's security report):** teacher dashboard now *fails closed* (locked until a TEACHER_PIN of 6+ characters is set); public `/api/health` shows only on/off flags, the deep AI check is teacher-only; NIDAN uploads checked by real file signature; reports auto-deleted after 90 days (`REPORT_RETENTION_DAYS`); Content-Security-Policy on API and static site; rate limit no longer trusts a spoofable IP header; voice input allowed by Permissions-Policy; CI runs tests + pip-audit/npm audit on every push.
 - 6 new 3D labs: AC generator, transformer, Periodic Table reactions, electrolysis, mitosis & meiosis, human heart.
 - 🎯 Quick quiz in every lab (questions use your slider values; wrong answers go to Revise).
 - Solar system: tap any body for its facts card; the camera follows it.
@@ -121,7 +122,7 @@ This enables the APIs, creates Firestore, grants Vertex AI access and deploys to
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q    # 33 tests: link parsing, clamping, caching, fallback, NIDAN, rate limit
+cd backend && pip install -r requirements-dev.txt && python -m pytest -q    # 30 tests: study packs, doubts, NIDAN, security (PIN fail-closed, image check, headers, retention), rate limit
 ```
 
 ## Project structure

@@ -32,7 +32,7 @@ function StatusBadge() {
   // Honest status: which model is primary and whether a backup exists.
   const label = health.gemini || health.backup ? t('badge.ai_on') : t('badge.ai_off')
   return (
-    <span className="badge badge-ok" title={`${health.ai_backend} · ${health.model}${health.backup ? ` · backup: ${health.backup}` : ''} · ${health.storage}`}>
+    <span className="badge badge-ok" title={health.backup ? 'Gemini with Nemotron backup' : 'Gemini'}>
       {label}
     </span>
   )

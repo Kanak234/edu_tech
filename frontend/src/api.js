@@ -49,6 +49,8 @@ export const api = {
   askDoubt: (lessonId, question, language) =>
     request('/api/doubt', json({ lesson_id: lessonId, question, language })),
   // Teacher PIN (if the school set one) travels in a header, never in the URL.
+  // Teacher-only live check of every AI model (uses a little quota, so it needs the PIN).
+  aiCheck: (pin) => request('/api/health?deep=1', { headers: { 'X-Teacher-Pin': pin } }),
   nidanReports: (pin) => request('/api/nidan/reports', { headers: pin ? { 'X-Teacher-Pin': pin } : {} }),
   deleteReport: (id, pin) =>
     request(`/api/nidan/reports/${encodeURIComponent(id)}`, { method: 'DELETE', headers: pin ? { 'X-Teacher-Pin': pin } : {} }),

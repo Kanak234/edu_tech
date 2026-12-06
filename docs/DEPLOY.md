@@ -19,7 +19,7 @@ At the end it prints the live URL and calls `/api/health`. Check that `"ai_conne
 ## Testing deploy on Vercel (before Google Cloud is ready)
 `vercel.json` + `api/index.py` run the SAME FastAPI app as a Vercel Python function, and Vercel serves the React build.
 1. vercel.com → Add New → Project → import `Kanak234/edu_tech` (leave Framework = Other, keep the settings from vercel.json).
-2. Environment Variables: `GEMINI_API_KEY`, `NEMOTRON_API_KEY`, `NEMOTRON_MODEL`, and optionally `TEACHER_PIN`.
+2. Environment Variables: `GEMINI_API_KEY`, `NEMOTRON_API_KEY`, `NEMOTRON_MODEL`, and **`TEACHER_PIN` (required, 6+ characters — without it the teacher dashboard stays locked)**.
 3. Deploy, then open `<url>/api/health`.
 Limits: storage is temporary (`/tmp`), so cache and NIDAN reports can disappear. Each request has a 60 s limit. Use Cloud Run for the final demo.
 
@@ -40,7 +40,8 @@ Gemini does all the work. If a **text-only** Gemini call fails (quota/limit/outa
 | `FIRESTORE_ENABLED` | `true` on Cloud Run |
 | `FORCE_DEMO` | `true` = sample data only (stage emergency switch) |
 | `NEMOTRON_API_KEY` / `NEMOTRON_MODEL` / `NEMOTRON_BASE_URL` | Text-only backup model (from Secret Manager) |
-| `TEACHER_PIN` | PIN for the NIDAN teacher dashboard (recommended) |
+| `TEACHER_PIN` | PIN for the NIDAN teacher dashboard — **required**, 6+ characters (dashboard is locked without it) |
+| `REPORT_RETENTION_DAYS` | NIDAN reports are deleted after this many days (default 90) |
 | `AI_REQUESTS_PER_MINUTE` | Per-IP limit for AI routes (default 12) |
 
 ## Before the demo (worst-case prep)

@@ -96,6 +96,8 @@ class Settings:
     # deleting reports needs this PIN (sent in the X-Teacher-Pin header).
     # WHY: without it anyone who knows the URL could read or delete the class data.
     teacher_pin: str = field(default_factory=lambda: os.getenv("TEACHER_PIN", "").strip())
+    # NIDAN reports are deleted automatically after this many days (data minimisation, SEC-06).
+    report_retention_days: int = field(default_factory=lambda: int(os.getenv("REPORT_RETENTION_DAYS", "90")))
 
     # --- Nemotron BACKUP (NVIDIA, OpenAI-compatible API) ----------------------
     # Used ONLY when Gemini fails (quota/limit/outage) and ONLY for text tasks

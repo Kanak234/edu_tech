@@ -1,0 +1,39 @@
+# ci.yml — runs on every push / pull request (security report SEC-08 + roadmap "green CI").
+# WHY: one test failed in a reviewer's laptop only because google-genai was not installed.
+# A clean machine that installs requirements-dev.txt and runs ALL tests proves the suite is green.
+# It also builds the frontend and scans dependencies for known vulnerabilities.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies (clean environment)
+        run: pip install -r backend/requirements-dev.txt
+      - name: Run all backend tests
+        run: cd backend && python -m pytest -q
+      - name: Dependency vulnerability scan (pip-audit)
+        continue-on-error: true # report only; review advisories before upgrading
+        run: pip install pip-audit && pip-audit -r backend/requirements.txt
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install + build
+        run: cd frontend && npm ci && npm run build
+      - name: Dependency vulnerability scan (npm audit)
+        continue-on-error: true
+        run: cd frontend && npm audit --audit-level=high

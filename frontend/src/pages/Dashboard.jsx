@@ -18,7 +18,8 @@ export default function Dashboard() {
 
   const load = (p = pin) =>
     api.nidanReports(p).then((d) => { setData(d); setNeedPin(false); setError('') }).catch((e) => {
-      if (/PIN/i.test(e.message)) setNeedPin(true)
+      if (/locked/i.test(e.message)) setError('🔒 Teacher dashboard is locked. The school admin must set a TEACHER_PIN (at least 6 characters) on the server — children\'s reports are never open without it.')
+      else if (/PIN/i.test(e.message)) setNeedPin(true)
       else setError(e.message)
     })
   useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -64,6 +65,7 @@ export default function Dashboard() {
     <div className="page">
       <p className="eyebrow">Teacher dashboard</p>
       <h1>Class learning gaps</h1>
+      <AiCheck pin={pin} />
       {reports.length === 0 ? (
         <div className="card center-card">
           <p>No diagnoses yet. Diagnose a few worksheets and the class heatmap appears here.</p>
@@ -126,5 +128,32 @@ export default function Dashboard() {
         </>
       )}
     </div>
+  )
+}
+
+// Teacher-only: one tiny live call to every AI model — shows "ok" or the exact problem
+// (quota used up, key rejected, model retired). Kept behind the PIN because it uses quota.
+function AiCheck({ pin }) {
+  const [res, setRes] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const run = () => {
+    setBusy(true)
+    api.aiCheck(pin).then(setRes).catch((e) => setRes({ error: e.message })).finally(() => setBusy(false))
+  }
+  return (
+    <details className="card ai-check">
+      <summary>🩺 AI status check (admin)</summary>
+      <button className="btn btn-ghost btn-small" onClick={run} disabled={busy}>{busy ? 'Checking…' : 'Check Gemini + Nemotron now'}</button>
+      {res?.error && <p className="small" style={{ color: '#fda4af' }}>{res.error}</p>}
+      {res?.live && (
+        <ul className="small">
+          {Object.entries(res.live.gemini || {}).map(([m, v]) => <li key={m}><b>{m}</b>: {v}</li>)}
+          {typeof res.live.nemotron === 'string'
+            ? <li><b>Nemotron</b>: {res.live.nemotron}</li>
+            : Object.entries(res.live.nemotron || {}).map(([m, v]) => <li key={m}><b>{m.split('/').pop()}</b>: {v}</li>)}
+          <li className="muted">storage: {res.storage}</li>
+        </ul>
+      )}
+    </details>
   )
 }
