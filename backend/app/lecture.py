@@ -129,6 +129,8 @@ def short_reason(err: Exception) -> str:
     low = msg.lower()
     if "not configured" in low:
         return "Gemini key not set on the server"
+    if "no longer available" in low:
+        return "this Gemini model was retired by Google - set GEMINI_MODEL=gemini-3.8-flash"
     if "429" in msg or "resource_exhausted" in low or "quota" in low:
         return "Gemini free quota used up (429) - wait a minute or use another key"
     if "api key" in low or "api_key" in low or "permission_denied" in low or "403" in msg:

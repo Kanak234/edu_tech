@@ -99,7 +99,7 @@ def _short(err: Exception) -> str:
 
 def _gemini_retryable(exc: Exception) -> bool:
     msg = str(exc).lower()
-    return "429" in msg or "resource_exhausted" in msg or "quota" in msg or "404" in msg or "not found" in msg
+    return "429" in msg or "resource_exhausted" in msg or "quota" in msg or "404" in msg or "not found" in msg or "no longer available" in msg
 
 
 def _nemotron_json(prompt: str, schema: type, temperature: float) -> dict[str, Any]:
@@ -146,7 +146,7 @@ def _nemotron_json(prompt: str, schema: type, temperature: float) -> dict[str, A
                 raise
             return call(False, model)  # this model does not know the no-thinking switch — plain call
 
-    # Main backup model first; if it is too slow/unavailable, the small fast one (two tries fit in 60 s).
+    # Main backup model first, then the optional second one.
     models = [settings.nemotron_model] + (
         [settings.nemotron_fast_model] if settings.nemotron_fast_model and settings.nemotron_fast_model != settings.nemotron_model else [])
     errors = []
@@ -195,7 +195,7 @@ def ping() -> dict[str, Any]:
         out["nemotron"] = "not configured"
         return out
     nem: dict[str, str] = {}
-    for model in dict.fromkeys([settings.nemotron_model, settings.nemotron_fast_model]):
+    for model in [m for m in dict.fromkeys([settings.nemotron_model, settings.nemotron_fast_model]) if m]:
         t0 = time.time()
         try:
             req = urllib.request.Request(

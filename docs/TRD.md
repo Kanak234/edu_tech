@@ -7,7 +7,7 @@ One Cloud Run service runs **FastAPI**, which serves `/api/*` and the **React bu
 | Layer | Choice | Reason |
 |---|---|---|
 | AI backup | NVIDIA Nemotron via OpenAI-compatible HTTPS (`NEMOTRON_*`) | Used only when Gemini fails, and only for text tasks. The output is validated against the same Pydantic schema, and the provider is shown in the UI (`source` field). |
-| AI | Gemini (`GEMINI_MODEL`, default `gemini-2.5-flash`) via `google-genai` | Reads YouTube URLs and images directly. Structured JSON output. Fast and cheap. The model name is an env var because names change. |
+| AI | Gemini (`GEMINI_MODEL`, default `gemini-3.8-flash`) via `google-genai` | Reads YouTube URLs and images directly. Structured JSON output. Fast and cheap. The model name is an env var because names change. |
 | Backend | FastAPI + Pydantic | Pydantic models act as both API docs and the Gemini `response_schema`. Sync routes run in a threadpool, so long AI calls don't block. |
 | Frontend | React 19 + Vite + react-router | Lazy-loaded pages; three.js is split into its own chunk. |
 | 3D | three.js + OrbitControls | 8 deterministic templates in `frontend/src/sims`. |
