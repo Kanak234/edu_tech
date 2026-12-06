@@ -99,7 +99,7 @@ class Settings:
 
     # --- Nemotron BACKUP (NVIDIA, OpenAI-compatible API) ----------------------
     # Used ONLY when Gemini fails (quota/limit/outage) and ONLY for text tasks
-    # (captions-based analysis, doubts). Nemotron cannot watch videos or read photos.
+    # (study packs, doubts). Nemotron cannot read photos.
     # The UI always shows honestly which model answered.
     nemotron_api_key: str = field(default_factory=lambda: os.getenv("NEMOTRON_API_KEY", "").strip())
     nemotron_base_url: str = field(

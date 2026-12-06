@@ -1,6 +1,8 @@
-# Known gaps (honest list) — VIDYA v1.2
+# Known gaps (honest list) — VIDYA v1.4
 
-Status legend: **Fixed in v1.1/v1.2** · **Open** (with the plan)
+Status legend: **Fixed** · **Open** (with the plan) · **Removed** (feature dropped)
+
+> **6 Dec 2026 — YouTube video feature removed.** Rows 1–4, 8 (video part), 10 (share at a second), 14 and 15 were about videos and no longer apply.
 
 | # | Gap | Risk on stage | Status |
 |---|---|---|---|
@@ -29,3 +31,5 @@ Status legend: **Fixed in v1.1/v1.2** · **Open** (with the plan)
 
 PDF export: already available — "Print / Save as PDF" on every lesson (browser print stylesheet).
 | 23 | Home page was confusing (7 tabs, product words) | Medium | **Fixed in v1.3** — Home = 6 task tiles ("What do you want to do?"), plain menu names, 3-step guides on Study and Video |
+| 24 | Gemini could not open YouTube videos (403) and captions were blocked on Vercel | High | **Removed** — the video feature was dropped; lessons come from the Class 6–12 syllabus |
+| 25 | Google retired Gemini 2.x models ("no longer available") | High | **Fixed** — 3.8 Flash → 3.6 Flash → 3.5 Flash-Lite → 3.1 Flash-Lite fallback chain; `/api/health?deep=1` checks each |

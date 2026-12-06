@@ -7,7 +7,7 @@ export default function Flashcards({ concepts = [] }) {
   const [order, setOrder] = useState(() => concepts.map((_, i) => i))
   const [flipped, setFlipped] = useState(false)
   const [known, setKnown] = useState(0)
-  if (!concepts.length) return <p className="muted">No key concepts for this video.</p>
+  if (!concepts.length) return <p className="muted">No key concepts for this topic.</p>
 
   const done = order.length === 0
   const card = done ? null : concepts[order[0]]

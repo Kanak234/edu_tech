@@ -4,12 +4,10 @@ main.py — the web server (FastAPI). Every URL of the app is defined here.
 API ROUTES
   GET  /api/health            -> is the server up, is AI connected, which storage
   GET  /api/simulations       -> catalog of 3D simulation templates + slider ranges
-  POST /api/lecture           -> YouTube link -> study pack   (lecture.py)
   GET  /api/lecture/{id}      -> open a cached study pack (lecture or topic)
   GET  /api/curriculum        -> Class 6–12 topic library
   POST /api/topic             -> AI study pack for one syllabus topic
-  GET  /api/lectures/recent   -> recently analysed videos
-  POST /api/doubt             -> ask a doubt about an analysed lecture
+  POST /api/doubt             -> ask a doubt about a chapter (lecture.py)
   POST /api/nidan             -> worksheet photo -> diagnosis (nidan.py)
   GET  /api/nidan/reports     -> all saved diagnoses + class heatmap
   DELETE /api/nidan/reports/{id}
@@ -34,7 +32,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import curriculum, lecture, nidan
 from .config import settings
-from .schemas import DoubtRequest, LectureRequest, TopicRequest
+from .schemas import DoubtRequest, TopicRequest
 from .simulations import catalog_for_client
 from .storage import FirestoreStore, get_store
 
@@ -119,18 +117,6 @@ def simulations():
     return catalog_for_client()
 
 
-@app.post("/api/lecture")
-def analyze_lecture(body: LectureRequest, request: Request):
-    if not body.demo:
-        _check_rate(request)
-    try:
-        # Plain `def` (not async): FastAPI runs it in a thread, so a 40 s Gemini
-        # call does not block other users.
-        return lecture.analyze_lecture(str(body.url), body.language, refresh=body.refresh, demo=body.demo)
-    except lecture.LectureError as exc:
-        raise HTTPException(exc.status, str(exc)) from exc
-
-
 @app.post("/api/doubt")
 def ask_doubt(body: DoubtRequest, request: Request):
     _check_rate(request)
@@ -161,11 +147,6 @@ def get_lecture(lesson_id: str):
     if not lesson:
         raise HTTPException(404, "Lesson not found.")
     return lesson
-
-
-@app.get("/api/lectures/recent")
-def recent_lectures():
-    return lecture.recent_lessons()
 
 
 @app.post("/api/nidan")

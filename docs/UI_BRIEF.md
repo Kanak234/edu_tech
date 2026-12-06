@@ -1,5 +1,8 @@
 # UI/UX brief: VIDYA
 
+> **Update 6 Dec 2026:** the YouTube "Lecture Lens" feature was removed (Gemini could not open videos; captions blocked on the server). Sections about pasting a YouTube link, video timestamps or the video player are historical. Current product: Class 6–12 chapter study packs, voice doubts, 3D labs, Time Map, NIDAN.
+
+
 **Direction:** dark "space lab" theme (deep navy with a violet→cyan gradient accent) so 3D scenes glow and projectors show strong contrast. One accent gradient, Inter + Noto Sans Devanagari (Hindi), and large rounded cards.
 
 **Information architecture:** Header nav: Lecture Lens · 3D Lab · NIDAN · Teacher · My Progress, plus an AI status badge (Gemini connected / Demo mode).

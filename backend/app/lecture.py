@@ -1,15 +1,13 @@
 """
-lecture.py — "Lecture Lens": YouTube lecture link -> notes, quiz, mind map, 3D simulation.
+lecture.py — shared lesson helpers + "Ask a doubt".
 
-STEP BY STEP (what happens when a student pastes a link):
- 1. parse_video_id()        -> clean video id (also the cache key)
- 2. cache check             -> already analysed? return instantly
- 3. Gemini watches video    -> one call returns ALL outputs as JSON (LectureAI schema)
- 4. fallback: transcript    -> if Gemini cannot open the video, send captions as text
- 5. normalize()             -> fix/clamp anything odd in the AI answer
- 6. save to cache + return
-
-FLOW: main.py POST /api/lecture -> analyze_lecture() -> storage + gemini + simulations.
+VIDYA no longer takes YouTube videos (Dec 2026: Gemini could not open videos reliably and
+captions were blocked on the server). Every lesson now comes from the Class 6–12 syllabus
+(curriculum.py). This file keeps what those lessons share:
+  normalize()     -> fix/clamp anything odd in an AI study pack
+  short_reason()  -> one-line, key-free reason for an AI failure
+  ask_doubt()     -> student question -> AI answer (Gemini, Nemotron backup, chapter-notes fallback)
+FLOW: main.py POST /api/doubt -> ask_doubt() -> gemini.generate_json() (text only).
 """
 
 from __future__ import annotations
@@ -19,10 +17,10 @@ import re
 import time
 from typing import Any
 
-from . import demo_data, gemini, youtube
+from . import gemini
 from .config import settings
 from .schemas import DoubtAI, LectureAI
-from .simulations import catalog_for_prompt, sanitize_simulation
+from .simulations import sanitize_simulation
 from .storage import get_store
 
 log = logging.getLogger("vidya.lecture")
@@ -37,43 +35,11 @@ LANGUAGE_RULES = {
 
 
 class LectureError(Exception):
-    """User-facing error (bad link, video could not be analysed)."""
+    """User-facing error (unknown topic, AI could not build a pack)."""
 
     def __init__(self, message: str, status: int = 400):
         super().__init__(message)
         self.status = status
-
-
-def build_prompt(language: str, transcript: str | None = None, title: str | None = None) -> str:
-    # The prompt is the "brain" of the product: it tells Gemini exactly what a
-    # good study pack looks like. Keep rules numbered and concrete.
-    if transcript:
-        source = "Below is the TRANSCRIPT of a YouTube lecture with [mm:ss] time markers."
-    elif title:
-        # Last fallback: video AND captions are unreachable, only the video's title is known.
-        source = (f'Only the TITLE of a YouTube lecture is known: "{title}". Build the study pack for the topic '
-                  "this title names, at the level a student watching it would need. You have NOT seen the video, "
-                  "so set every timestamp_sec / start_sec to 0.")
-    else:
-        source = "Watch the attached YouTube lecture video (audio + visuals, including board/slides)."
-    return f"""You are an expert teacher who turns lecture videos into a study pack for Indian college/school students.
-{source}
-
-Produce a JSON study pack:
-1. title: a short clear title of the lecture topic.
-2. subject: the school/college subject (Physics, Chemistry, Mathematics, Computer Science, Biology ...).
-3. summary: 4-6 sentences explaining the whole lecture.
-4. notes: 4-10 sections in the order taught. timestamp_sec = the second in the video where the section starts. 2-5 crisp bullet points each, include formulas exactly.
-5. key_concepts: 4-8 important terms with one-line explanations.
-6. quiz: exactly 6 multiple-choice questions that test UNDERSTANDING (not trivia), each with exactly 4 options, the 0-based answer_index, a one-line explanation, the concept tested, and timestamp_sec where it is taught. Spread correct answers across positions.
-7. mindmap_root + mindmap: 3-6 branches, each with 2-5 short children (max 6 words each).
-8. simulation: pick the ONE template below that best lets the student EXPERIMENT with the main concept, and set params to values that match the lecture's example. If none fits, use template_id "none" with empty params.
-Templates:
-{catalog_for_prompt()}
-
-Rules: be factually correct; do not invent content that is not in the lecture except to fix clear mistakes; timestamps must be within the video length.
-Language: {LANGUAGE_RULES.get(language, LANGUAGE_RULES['english'])}
-""" + (f"\nTRANSCRIPT:\n{transcript}" if transcript else "")
 
 
 def _clip(text: Any, limit: int) -> str:
@@ -124,7 +90,7 @@ def normalize(raw: dict[str, Any]) -> dict[str, Any]:
 
 def short_reason(err: Exception) -> str:
     """One-line, key-free reason for an AI failure, shown in the error so we can tell
-    'quota over' from 'bad key' from 'video blocked' without opening server logs."""
+    'quota over' from 'bad key' from 'model retired' without opening server logs."""
     msg = str(err)
     low = msg.lower()
     if "not configured" in low:
@@ -136,94 +102,24 @@ def short_reason(err: Exception) -> str:
     if "api key not valid" in low or "api_key_invalid" in low or "invalid api key" in low:
         return "Gemini API key rejected - check GEMINI_API_KEY on Vercel"
     if "permission_denied" in low or "403" in msg:
-        # 403 on a video usually means YouTube/Gemini may not open THAT video (private/blocked),
-        # not a bad key — the same key still answers doubts.
-        return "Gemini was not allowed to open this video (403) - private, members-only or blocked"
+        return "Gemini refused the request (403)"
     if "not found" in low and "model" in low:
         return "Gemini model name not available for this key"
     return msg[:160]
 
 
-def analyze_lecture(url: str, language: str = "english", refresh: bool = False, demo: bool = False) -> dict[str, Any]:
-    video_id = youtube.parse_video_id(url)
-    if not video_id:
-        raise LectureError("Please paste a valid YouTube video link (youtube.com/watch?v=..., youtu.be/..., or /shorts/...).")
-
-    # Demo path: no AI available OR explicitly asked for — clearly labelled sample data.
-    if demo or settings.force_demo or not settings.ai_configured:
-        title = youtube.fetch_title(video_id) if not settings.force_demo else None
-        key = demo_data.demo_key(title or "")
-        lesson = normalize(demo_data.demo_lesson(title or ""))
-        lesson.update({"id": f"demo-{key}-{video_id}", "video_id": None, "url": None, "language": language,
-                       "source": "demo", "created_at": time.time(),
-                       "notice": "Sample lesson shown because the AI is not connected. It is NOT generated from your video."})
-        return lesson
-
-    store = get_store()
-    cache_key = f"{video_id}_{language}"
-    if not refresh:
-        cached = store.get(COLLECTION, cache_key)
-        if cached:
-            cached["cached"] = True
-            return cached
-
-    canonical = youtube.canonical_url(video_id)
-    source = "gemini-video"
-    try:
-        # Main path: Gemini watches the video directly (sees the board/slides too).
-        raw = gemini.generate_json([gemini.youtube_part(canonical), build_prompt(language)], LectureAI)
-    except gemini.GeminiError as video_err:
-        log.warning("Video analysis failed for %s (%s) — trying transcript", video_id, video_err)
-        # Fallback 1: captions (text) — works with Gemini OR Nemotron.
-        transcript = youtube.fetch_transcript(video_id)
-        # Fallback 2: only the video title (YouTube oEmbed) — topic-level pack, clearly labelled in the UI.
-        title = None if transcript else youtube.fetch_title(video_id)
-        if not transcript and not title:
-            raise LectureError(
-                "Could not open this video (private, age-restricted or blocked). Try another lecture, or use "
-                f"Class 6–12 to study the topic. [reason: {short_reason(video_err)}]", status=502) from video_err
-        source = "gemini-transcript" if transcript else "gemini-title"
-        try:
-            raw = gemini.generate_json([build_prompt(language, transcript, title)], LectureAI)
-        except gemini.GeminiError as tr_err:
-            raise LectureError(f"AI is busy right now. Please try again in a minute. [reason: {short_reason(tr_err)}]",
-                               status=502) from tr_err
-
-    provider = raw.pop("_provider", "gemini")
-    source = source.replace("gemini", provider)  # e.g. "nemotron-transcript" when the backup answered
-    lesson = normalize(raw)
-    if not lesson["notes"] and not lesson["quiz"]:
-        raise LectureError("The AI could not build a study pack from this video. Please try another one.", status=502)
-
-    lesson.update({"id": cache_key, "video_id": video_id, "url": canonical, "language": language,
-                   "source": source, "created_at": time.time(), "cached": False})
-    try:
-        store.put(COLLECTION, cache_key, lesson)
-    except Exception as exc:  # cache failure must never lose the user's result
-        log.warning("Could not cache lesson %s: %s", cache_key, exc)
-    return lesson
-
-
 def get_lesson(lesson_id: str) -> dict[str, Any] | None:
-    """Open a lesson from the 'Recently analysed' list without calling Gemini again."""
+    """Open a saved lesson (study pack) without calling the AI again."""
     return get_store().get(COLLECTION, lesson_id)
 
 
-def recent_lessons(limit: int = 12) -> list[dict[str, Any]]:
-    """Small cards for the 'Recently analysed' list on the home page."""
-    items = get_store().list(COLLECTION, limit=limit)
-    return [{"id": i.get("id"), "title": i.get("title"), "subject": i.get("subject"), "video_id": i.get("video_id"),
-             "language": i.get("language"), "url": i.get("url"), "created_at": i.get("created_at")} for i in items]
-
-
 # ---------------------------------------------------------------------------
-# "Doubt poochho" — ask a question about an analysed lecture.
-# WHY: students get stuck on ONE line of a lecture; instead of re-watching 40 minutes,
-# they type the doubt and get an answer + the exact second to re-watch.
-# FLOW: main.py POST /api/doubt -> ask_doubt() -> Gemini (video) -> fallback: notes as context.
+# "Ask a doubt" — a question about a chapter / study pack.
+# WHY: students get stuck on ONE idea; they type or speak the doubt and get a short answer.
+# FLOW: main.py POST /api/doubt -> ask_doubt() -> AI with the chapter as context -> fallback: notes.
 # ---------------------------------------------------------------------------
 def _lesson_context(lesson: dict[str, Any]) -> str:
-    """The study pack as plain text — a cheap, reliable context if the video can't be used."""
+    """The study pack as plain text — the context the AI answers from."""
     lines = [f"Title: {lesson.get('title')}", f"Summary: {lesson.get('summary')}"]
     for n in lesson.get("notes") or []:
         lines.append(f"[{n.get('timestamp_sec', 0)}s] {n.get('heading')}: " + " | ".join(n.get("points") or []))
@@ -260,7 +156,7 @@ def _offline_answer(lesson: dict, question: str, source: str) -> dict[str, Any]:
 def ask_doubt(lesson_id: str, question: str, language: str = "english") -> dict[str, Any]:
     from . import curriculum  # lazy import (curriculum imports this module)
 
-    lesson = get_lesson(lesson_id) or curriculum.get_topic_pack(lesson_id) or demo_data.demo_lesson_by_id(lesson_id)
+    lesson = get_lesson(lesson_id) or curriculum.get_topic_pack(lesson_id)
     if not lesson and lesson_id.startswith("topic:"):
         # "Ask a question" straight from the Class 6–12 library: the topic's key points are the context
         t = curriculum.TOPIC_BY_ID.get(lesson_id[len("topic:"):])
@@ -275,31 +171,24 @@ def ask_doubt(lesson_id: str, question: str, language: str = "english") -> dict[
     if not lesson or lesson.get("source") == "demo" or settings.force_demo or not settings.ai_configured:
         return _offline_answer(lesson, question, "demo")
 
-    prompt = (f"A student watching this lecture asks: \"{question}\"\n"
-              "Answer like a patient teacher using the lecture's own explanation and examples. "
+    prompt = (f"A student studying this chapter asks: \"{question}\"\n"
+              "Answer like a patient teacher using the chapter's own explanation and examples. "
               "Keep it SHORT and EASY: at most 5 short sentences, simple everyday words, one small "
               "real-life example, no jargon (if a term is needed, explain it in brackets). "
               "Write plain text only — no markdown, no LaTeX, no long formulas. "
-              "If the lecture does not cover it, say so briefly and answer from standard textbook knowledge. "
-              "Give the second in the video where it is best explained (-1 if not covered). "
+              "If the chapter does not cover it, answer from standard NCERT textbook knowledge. "
+              "Set timestamp_sec to -1. "
               f"{LANGUAGE_RULES.get(language, LANGUAGE_RULES['english'])}")
-    source = "gemini-video"
+    source = "gemini-notes"
     try:
-        if not lesson.get("url"):
-            raise gemini.GeminiError("lesson has no video")
-        raw = gemini.generate_json([gemini.youtube_part(lesson["url"]), prompt], DoubtAI, temperature=0.2)
-    except gemini.GeminiError:
-        source = "gemini-notes"
-        try:
-            raw = gemini.generate_json([f"LECTURE STUDY PACK:\n{_lesson_context(lesson)}\n\n{prompt}"], DoubtAI,
-                                       temperature=0.2)
-        except gemini.GeminiError as exc:
-            # Both AIs down (quota / timeout): never show the student an error — answer from the
-            # chapter's own key points instead, and say honestly that the AI was busy.
-            log.warning("Doubt AI failed, answering offline: %s", exc)
-            return _offline_answer(lesson, question, "offline")
+        raw = gemini.generate_json([f"CHAPTER STUDY PACK:\n{_lesson_context(lesson)}\n\n{prompt}"], DoubtAI,
+                                   temperature=0.2)
+    except gemini.GeminiError as exc:
+        # Both AIs down (quota / timeout): never show the student an error — answer from the
+        # chapter's own key points instead, and say honestly that the AI was busy.
+        log.warning("Doubt AI failed, answering offline: %s", exc)
+        return _offline_answer(lesson, question, "offline")
     source = source.replace("gemini", raw.pop("_provider", "gemini"))
-    ts = raw.get("timestamp_sec")
     return {"answer": str(raw.get("answer") or "")[:2000],
-            "timestamp_sec": int(ts) if isinstance(ts, int) and ts >= 0 else -1,
+            "timestamp_sec": -1,  # no video any more
             "follow_up": str(raw.get("follow_up") or "")[:300], "source": source}

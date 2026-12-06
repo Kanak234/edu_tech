@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import gemini, lecture, main, youtube  # noqa: E402
+from app import gemini, main  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.simulations import sanitize_simulation  # noqa: E402
 
@@ -76,22 +76,6 @@ def fake_gemini(monkeypatch):
     return calls
 
 
-# --- YouTube link parsing ---------------------------------------------------
-@pytest.mark.parametrize("url,expected", [
-    ("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ"),
-    ("https://youtu.be/dQw4w9WgXcQ?t=42", "dQw4w9WgXcQ"),
-    ("https://www.youtube.com/shorts/dQw4w9WgXcQ", "dQw4w9WgXcQ"),
-    ("https://m.youtube.com/watch?v=dQw4w9WgXcQ&list=x", "dQw4w9WgXcQ"),
-    ("https://www.youtube.com/embed/dQw4w9WgXcQ", "dQw4w9WgXcQ"),
-    ("https://vimeo.com/123", None),
-    ("https://www.youtube.com/watch?v=short", None),
-    ("https://evil.com/watch?v=dQw4w9WgXcQ", None),
-])
-def test_parse_video_id(url, expected):
-    assert youtube.parse_video_id(url) == expected
-
-
-# --- Simulation safety ------------------------------------------------------
 def test_sanitize_clamps_and_fills_defaults():
     sim = sanitize_simulation({"template_id": "projectile", "params": [{"name": "velocity", "value": 9999}]})
     assert sim["params"] == {"velocity": 50, "angle": 45, "gravity": 9.8}
@@ -109,48 +93,24 @@ def test_health_and_catalog():
     assert len(catalog) == 14 and catalog["dna"]["subject"] == "Biology" and catalog["pendulum"]["params"]["length"]["max"] == 4
 
 
-def test_lecture_analysis_normalizes_and_caches(fake_gemini):
-    url = "https://www.youtube.com/watch?v=aaaaaaaaaaa"
-    r = client.post("/api/lecture", json={"url": url, "language": "hinglish"})
+TOPIC = "c9-scie-motion"
+
+
+def test_topic_pack_normalizes_and_caches(fake_gemini):
+    r = client.post("/api/topic", json={"topic_id": TOPIC, "language": "hinglish", "refresh": True})
     assert r.status_code == 200, r.text
     data = r.json()
-    assert data["video_id"] == "aaaaaaaaaaa" and data["source"] == "gemini-video"
     assert len(data["quiz"]) == 1  # 2 broken questions dropped
     assert len(data["notes"]) == 1  # empty section dropped
     assert data["simulation"]["params"]["velocity"] == 50  # clamped
-    # Second call comes from cache -> Gemini NOT called again.
-    r2 = client.post("/api/lecture", json={"url": url, "language": "hinglish"})
+    r2 = client.post("/api/topic", json={"topic_id": TOPIC, "language": "hinglish"})
     assert r2.json()["cached"] is True and fake_gemini.count("LectureAI") == 1
-    # Open by id + appears in recent list
-    assert client.get(f"/api/lecture/{data['id']}").status_code == 200
-    assert any(x["id"] == data["id"] for x in client.get("/api/lectures/recent").json())
 
 
-def test_lecture_falls_back_to_transcript(monkeypatch):
-    calls = []
-
-    def flaky(parts, schema, temperature=0.3):
-        calls.append(len(parts))
-        if len(parts) == 2:  # video part + prompt -> simulate "cannot open video"
-            raise gemini.GeminiError("video not supported")
-        return FAKE_LECTURE
-
-    monkeypatch.setattr(gemini, "generate_json", flaky)
-    monkeypatch.setattr(youtube, "fetch_transcript", lambda vid: "[00:01] hello class")
-    r = client.post("/api/lecture", json={"url": "https://youtu.be/bbbbbbbbbbb", "refresh": True})
-    assert r.status_code == 200 and r.json()["source"] == "gemini-transcript" and calls == [2, 1]
-
-
-def test_lecture_bad_link():
-    r = client.post("/api/lecture", json={"url": "https://example.com/video"})
-    assert r.status_code == 400
-
-
-def test_lecture_demo_mode():
-    r = client.post("/api/lecture", json={"url": "https://youtu.be/ccccccccccc", "demo": True})
-    data = r.json()
-    assert r.status_code == 200 and data["source"] == "demo" and data["video_id"] is None
-    assert len(data["quiz"]) == 5 and data["simulation"]["template_id"] in {"projectile", "bst"}
+def test_video_routes_are_gone():
+    # The YouTube feature was removed (Dec 2026) — the old route must not exist any more.
+    assert client.post("/api/lecture", json={"url": "https://youtu.be/aaaaaaaaaaa"}).status_code in (404, 405)
+    assert client.get("/api/lectures/recent").status_code == 404
 
 
 def test_nidan_diagnosis_and_dashboard(fake_gemini):
@@ -182,9 +142,8 @@ def test_nidan_demo_not_saved():
 def test_demo_when_ai_not_configured(monkeypatch):
     object.__setattr__(settings, "gemini_api_key", "")
     try:
-        monkeypatch.setattr(youtube, "fetch_title", lambda vid: "Binary search tree in one shot")
-        r = client.post("/api/lecture", json={"url": "https://youtu.be/ddddddddddd"})
-        assert r.json()["source"] == "demo" and r.json()["simulation"]["template_id"] == "bst"
+        r = client.post("/api/topic", json={"topic_id": TOPIC, "refresh": True})
+        assert r.status_code == 200 and r.json()["notes"]
         assert client.get("/api/health").json()["demo_mode"] is True
     finally:
         object.__setattr__(settings, "gemini_api_key", "test-key")
@@ -199,40 +158,36 @@ def test_rate_limit(monkeypatch, fake_gemini):
     object.__setattr__(settings, "ai_requests_per_minute", 2)
     main._hits.clear()
     try:
-        codes = [client.post("/api/lecture", json={"url": "https://youtu.be/eeeeeeeeeee"}).status_code for _ in range(3)]
+        codes = [client.post("/api/topic", json={"topic_id": TOPIC, "refresh": True}).status_code for _ in range(3)]
         assert codes == [200, 200, 429]
     finally:
         object.__setattr__(settings, "ai_requests_per_minute", 1000)
         main._hits.clear()
 
 
-def test_prompt_mentions_templates_and_language():
-    p = lecture.build_prompt("hinglish")
-    assert "projectile" in p and "bst" in p and "Hinglish" in p
-
-
 # --- Doubt poochho ------------------------------------------------------------
-def test_doubt_uses_video_then_notes_fallback(monkeypatch, fake_gemini):
-    lesson = client.post("/api/lecture", json={"url": "https://youtu.be/fffffffffff", "refresh": True}).json()
-    calls = []
+def test_doubt_answers_from_chapter_context(monkeypatch):
+    seen = []
 
     def doubt_ai(parts, schema, temperature=0.3):
-        calls.append(len(parts))
-        if len(parts) == 2:
-            raise gemini.GeminiError("video unavailable")
-        return {"answer": "Inertia means...", "timestamp_sec": 30, "follow_up": "What is mass?"}
+        seen.append(parts[0][:30])
+        return {"answer": "Velocity = speed + direction.", "timestamp_sec": 30, "follow_up": "Is speed a vector?",
+                "_provider": "gemini"}
 
     monkeypatch.setattr(gemini, "generate_json", doubt_ai)
-    r = client.post("/api/doubt", json={"lesson_id": lesson["id"], "question": "What is inertia?"})
+    r = client.post("/api/doubt", json={"lesson_id": f"topic:{TOPIC}", "question": "velocity kya hai?"})
     assert r.status_code == 200, r.text
     d = r.json()
-    assert d["source"] == "gemini-notes" and d["timestamp_sec"] == 30 and calls == [2, 1]
+    assert d["source"] == "gemini-notes" and d["timestamp_sec"] == -1 and seen[0].startswith("CHAPTER STUDY PACK")
 
 
-def test_doubt_demo_lesson_answers_from_concepts():
-    r = client.post("/api/doubt", json={"lesson_id": "demo-projectile-x", "question": "what is range?"})
-    assert r.status_code == 200 and r.json()["source"] == "demo"
-    assert r.json()["answer"].startswith("Range")
+def test_doubt_never_errors_when_all_ai_fails(monkeypatch):
+    def down(parts, schema, temperature=0.3):
+        raise gemini.GeminiError("Gemini: quota | Nemotron: timed out")
+
+    monkeypatch.setattr(gemini, "generate_json", down)
+    r = client.post("/api/doubt", json={"lesson_id": f"topic:{TOPIC}", "question": "speed kya hai?"})
+    assert r.status_code == 200 and r.json()["source"] == "offline" and "AI is busy" in r.json()["answer"]
 
 
 def test_doubt_validates_question():
@@ -265,13 +220,12 @@ def test_nemotron_backup_only_for_text_and_labelled(monkeypatch):
 
     monkeypatch.setattr(gemini, "_gemini_json", gemini_down)
     monkeypatch.setattr(gemini, "_nemotron_json", fake_nemotron)
-    monkeypatch.setattr(youtube, "fetch_transcript", lambda vid: "[00:01] hello class")
     object.__setattr__(settings, "nemotron_api_key", "nv-test")
     try:
-        # Video part is not text -> no backup for that call; captions (text) -> Nemotron answers.
-        r = client.post("/api/lecture", json={"url": "https://youtu.be/ggggggggggg", "refresh": True})
+        # Text-only study pack -> Nemotron answers, and the source says so honestly.
+        r = client.post("/api/topic", json={"topic_id": TOPIC, "refresh": True})
         assert r.status_code == 200, r.text
-        assert r.json()["source"] == "nemotron-transcript"
+        assert r.json()["source"] == "nemotron-topic"
         assert len(seen) == 1
         # Images never go to the text-only backup.
         with pytest.raises(gemini.GeminiError):

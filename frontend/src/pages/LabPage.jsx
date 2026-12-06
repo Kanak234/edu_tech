@@ -1,4 +1,4 @@
-// LabPage.jsx — all 3D labs without needing a video (also our offline stage backup).
+// LabPage.jsx — all 14 3D labs in one place (also our offline stage backup).
 // Subject tabs (Physics / Chemistry / Biology / …) filter the list; class levels 6–12 are shown on every lab.
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'

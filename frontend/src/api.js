@@ -33,10 +33,7 @@ const json = (data) => ({
 export const api = {
   health: () => request('/api/health'),
   simulations: () => request('/api/simulations'),
-  analyzeLecture: (url, language, { refresh = false, demo = false } = {}) =>
-    request('/api/lecture', json({ url, language, refresh, demo })),
   getLecture: (id) => request(`/api/lecture/${encodeURIComponent(id)}`),
-  recentLectures: () => request('/api/lectures/recent'),
   diagnose: ({ photo, student, grade, subject, demo = false }) => {
     // multipart/form-data because we upload a photo file.
     const form = new FormData()

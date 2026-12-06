@@ -4,4 +4,3 @@ pydantic>=2.7
 python-multipart>=0.0.9
 google-genai>=1.0
 google-cloud-firestore>=2.16
-youtube-transcript-api>=1.0

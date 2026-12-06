@@ -1,5 +1,8 @@
 # TRD: VIDYA
 
+> **Update 6 Dec 2026:** the YouTube "Lecture Lens" feature was removed (Gemini could not open videos; captions blocked on the server). Sections about pasting a YouTube link, video timestamps or the video player are historical. Current product: Class 6–12 chapter study packs, voice doubts, 3D labs, Time Map, NIDAN.
+
+
 ## Architecture
 One Cloud Run service runs **FastAPI**, which serves `/api/*` and the **React build** (SPA fallback). Gemini runs through **Vertex AI** (service-account auth, no key in code) or an AI Studio key from Secret Manager. Lessons and NIDAN reports are stored in **Firestore**, with JSON files as the local and fallback store. Quiz progress lives in browser `localStorage`.
 

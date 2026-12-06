@@ -11,7 +11,6 @@ import Home from './pages/Home.jsx'
 import NotFound from './pages/NotFound.jsx'
 import { Privacy, Terms } from './pages/Legal.jsx'
 
-const VideoPage = lazy(() => import('./pages/VideoPage.jsx'))
 const LessonPage = lazy(() => import('./pages/LessonPage.jsx'))
 const NidanPage = lazy(() => import('./pages/NidanPage.jsx'))
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
@@ -40,12 +39,12 @@ function StatusBadge() {
 }
 
 function LowDataToggle() {
-  // Saves mobile data: videos load on tap, no thumbnails, lighter 3D. Remembered in this browser.
+  // Saves mobile data: lighter 3D. Remembered in this browser.
   const { t } = useUiLang()
   const [on, setOn] = useState(isLowData)
   return (
     <button className={`badge lowdata ${on ? 'badge-ok' : ''}`} aria-pressed={on}
-      title="Low-data mode: videos load only on tap, lighter 3D"
+      title="Data saver: lighter 3D lab"
       onClick={() => { setLowData(!on); setOn(!on) }}>
       📶 {on ? t('data.on') : t('data.off')}
     </button>
@@ -70,8 +69,8 @@ function ConsentBanner() {
   return (
     <div className="consent" role="dialog" aria-label="Storage notice">
       <p>
-        VIDYA uses no cookies or trackers. Your quiz progress is saved only in this browser. Videos and photos you
-        submit are sent to Google Gemini for analysis. <Link to="/privacy">Privacy policy</Link>
+        VIDYA uses no cookies or trackers. Your quiz progress is saved only in this browser. Questions and worksheet
+        photos you submit are sent to Google Gemini (NVIDIA Nemotron as backup) to answer them. <Link to="/privacy">Privacy policy</Link>
       </p>
       <button className="btn btn-primary" onClick={() => { giveConsent(); setShow(false) }}>
         OK, got it
@@ -95,7 +94,6 @@ export default function App() {
           {/* Short, plain names — the same words as the Home tiles, so nothing needs explaining. */}
           <NavLink to="/" end>{t('nav.home')}</NavLink>
           <NavLink to="/learn">{t('nav.study')}</NavLink>
-          <NavLink to="/video">{t('nav.video')}</NavLink>
           <NavLink to="/lab">{t('nav.lab')}</NavLink>
           <NavLink to="/map">{t('nav.map')}</NavLink>
           <NavLink to="/progress">{t('nav.revise')}</NavLink>
@@ -110,7 +108,6 @@ export default function App() {
         <Suspense fallback={<div className="loading-page"><div className="spinner" /> Loading…</div>}>
           <Routes>
             <Route path="/" element={<Home />} />
-            <Route path="/video" element={<VideoPage />} />
             <Route path="/lesson/:id" element={<LessonPage />} />
             <Route path="/lab" element={<LabPage />} />
             <Route path="/learn" element={<LearnPage />} />

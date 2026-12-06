@@ -1,6 +1,6 @@
 // settings.js — tiny user settings stored in this browser.
-// LOW-DATA MODE: many students study on limited mobile data. When ON, YouTube videos and
-// thumbnails load only on tap, and the 3D lab renders at lower resolution (less battery/GPU).
+// LOW-DATA MODE: many students study on limited mobile data. When ON, the 3D lab renders at
+// lower resolution (less data, battery and GPU).
 // FLOW: header toggle -> setLowData() -> 'vidya:lowdata' event -> components re-read isLowData().
 const KEY = 'vidya.lowdata.v1'
 

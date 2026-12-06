@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field
 
 # ---------------------------------------------------------------------------
 # Request bodies (what the frontend sends)
@@ -25,20 +25,13 @@ from pydantic import BaseModel, Field, HttpUrl
 Language = Literal["english", "hinglish", "hindi"]
 
 
-class LectureRequest(BaseModel):
-    url: HttpUrl  # validated as a real URL; youtube.py checks it is YouTube
-    language: Language = "english"
-    refresh: bool = False  # True = ignore cache and ask Gemini again
-    demo: bool = False  # True = return sample data (no AI call)
-
-
 # ---------------------------------------------------------------------------
 # Lecture Lens — what Gemini returns for a YouTube lecture
 # ---------------------------------------------------------------------------
 
 
 class NoteSectionAI(BaseModel):
-    timestamp_sec: int = Field(description="Second in the video where this section starts")
+    timestamp_sec: int = Field(description="Always 0 (lessons have no video)")
     heading: str
     points: list[str]
 
@@ -54,7 +47,7 @@ class QuizQuestionAI(BaseModel):
     answer_index: int = Field(description="0-based index of the correct option")
     explanation: str
     concept: str = Field(description="Which key concept this question tests")
-    timestamp_sec: int = Field(description="Second in the video where this is taught")
+    timestamp_sec: int = Field(description="Always 0 (lessons have no video)")
 
 
 class MindmapBranchAI(BaseModel):
@@ -101,7 +94,7 @@ class DoubtRequest(BaseModel):
 
 class DoubtAI(BaseModel):
     answer: str = Field(description="Clear answer in 3-6 sentences, using the lecture's own explanation")
-    timestamp_sec: int = Field(description="Second in the video where this is best explained, or -1 if not in the video")
+    timestamp_sec: int = Field(description="Always -1 (lessons have no video)")
     follow_up: str = Field(description="One short follow-up question to check understanding")
 
 

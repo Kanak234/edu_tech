@@ -1,6 +1,6 @@
 # VIDYA — Smart Education with Gemini
 
-**Turn any YouTube lecture into timestamped notes, a quiz, a mind map and an interactive 3D simulation. Help teachers find *why* a child makes mistakes with NIDAN.**
+**A free study helper for Class 6–12: pick a chapter and get notes, a quiz, a mind map, flashcards, doubts answered by voice in Hindi or English, and 14 interactive 3D labs. Teachers use NIDAN to find *why* a child makes mistakes.**
 
 Built for the **Google Elite Hackathon 2026 — Digital Campus on Google Cloud Hack Sprint** (theme: *Smart Education*), SGSU Bhopal.
 
@@ -15,15 +15,13 @@ Built for the **Google Elite Hackathon 2026 — Digital Campus on Google Cloud H
 
 ## The problem
 
-- Indian students learn mostly from **YouTube lectures**, but watching is passive. They have no notes or self-test, and abstract concepts like projectile motion, BSTs or atomic shells stay abstract.
+- Many Class 6–12 students (often Hindi-medium, on cheap phones and patchy data) have **no one to ask a doubt** after class, no quick self-test, and abstract ideas like projectile motion or atomic shells stay abstract.
 - In foundational classes, a teacher marks a worksheet **3/5** but doesn't learn **why** the child is wrong. Without that, the teacher can't plan the next lesson for that child.
 
 ## What VIDYA does
 
 | Module | For | What happens |
 |---|---|---|
-| **Lecture Lens** | Students | Paste a YouTube link. **Gemini watches the video** and returns timestamped notes, a 6-question quiz, a mind map, key concepts and the best-fitting **3D simulation** with values from the lecture. |
-| **Smart quiz loop** | Students | A wrong answer shows **"▶ Rewatch at 12:34"**, which jumps the video to the exact second that concept is taught. |
 | **3D Lab** | Students (Class 6–12 + college) | 14 hand-built simulations with sliders and live formulas, grouped by subject. **Physics:** projectile, pendulum, spring–mass (SHM), waves, convex lens image formation, Ohm's-law circuit. **Chemistry:** Bohr atom, gas laws (kinetic theory), VSEPR molecule shapes. **Biology:** plant & animal cell, DNA double helix with unzipping. **Astronomy:** solar system (Kepler). **CS:** sorting, BST. |
 | **Class 6–12 library** | Students | 190 syllabus topics (CBSE/NCERT): Science, Maths, Social Science (History, Geography, Civics, Economics), Physics, Chemistry, Biology, CS. Every topic has an **AI study pack** (notes, quiz, mind map, 3D lab), an **Ask a question** box, and links to official NCERT books. Works offline from built-in key points. |
 | **Time Map** | Students | The world's borders from **3000 BCE to 2010** on one slider, with India-first notes for each era. Zoom to Asia, South Asia or Europe. Linked from history topics. |
@@ -35,11 +33,11 @@ Built for the **Google Elite Hackathon 2026 — Digital Campus on Google Cloud H
 | Feature | Why it matters |
 |---|---|
 | 🎲 **Tukka detector** | Students mark each answer Pakka (sure) or Tukka (guess). A lucky guess is **not** counted as learnt. |
-| 🔁 **Aaj revise karo** | Wrong and tukka questions come back after 1 → 3 → 7 → 14 days (spaced repetition). |
-| 🙋 **Doubt poochho** | Ask about the lecture and get an answer plus **"▶ Explained at 12:34"**, instead of re-watching 40 minutes. |
+| 🔁 **Aaj revise karo** | Wrong and tukka questions come back after 1 → 3 → 7 → 14 → 21 days (spaced repetition). |
+| 🙋 **Doubt poochho** | Type or **speak** a doubt about the chapter; get a short, simple answer. If the AI is busy, the answer comes from the chapter notes — never an error. |
 | 🃏 **Flashcards** | Key concepts as flip cards for active recall. |
-| 🔗 **Share at the exact second** | Link opens the video at that moment. One-tap WhatsApp share for study groups. |
-| 📶 **Low-data mode** | Videos load on tap, no thumbnails, lighter 3D. Made for mobile data and cheap phones. |
+| 🔗 **Share** | One-tap WhatsApp share of a chapter's notes + quiz for study groups. |
+| 📶 **Data saver** | Lighter 3D, and the whole app works **offline** after one visit (PWA). Made for mobile data and cheap phones. |
 | 🔒 **Teacher PIN** | Children's NIDAN reports are protected (`TEACHER_PIN`). |
 | ⌨️ **Keyboard quiz** | `1–4`, `G` (tukka), `Enter`. |
 
@@ -57,16 +55,19 @@ Known gaps are listed honestly in [docs/GAPS.md](docs/GAPS.md).
 |---|---|
 | ![BST](docs/screenshots/lab_bst.png) | ![NIDAN](docs/screenshots/nidan.png) |
 
+### v1.4 — YouTube video feature removed (6 Dec 2026)
+Gemini could not open YouTube videos reliably (403) and captions were blocked on the server, so
+the "paste a YouTube link" feature was **removed completely**. VIDYA now focuses on the Class 6–12
+syllabus: every lesson is a chapter study pack, and doubts are answered from the chapter.
+
 ### New in v1.3
 - **Simple Home** — one question, "What do you want to do?", and 6 big tiles in plain words.
 - **हिंदी button** — the EN ⇄ हिं switch in the header turns menus and buttons into Hindi.
-- **Video always gives something** — if the video can't be opened, VIDYA uses its captions, and if those are blocked too, its title (clearly labelled).
 - **AI check** — open `/api/health?deep=1` to see if Gemini and Nemotron are really answering.
 
 ### New in v1.2
 - **Works offline (PWA)** — install it on the phone; after one online visit every page, the topic list and the 3D labs open without internet.
 - **🎤 Voice doubts** — speak your question in Hindi or English.
-- **Smooth video jumps** — clicking a timestamp seeks the video instead of reloading it.
 - **3-week retest** — wrong/tukka answers come back after 1, 3, 7, 14 and 21 days.
 
 ## Why the simulations are reliable

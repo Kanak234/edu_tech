@@ -1,6 +1,6 @@
 // QuizView.jsx — multiple-choice quiz with instant feedback.
 // KEY FEATURES:
-//  1. Wrong answer -> "Rewatch at mm:ss" jumps the video to the exact second it was taught.
+//  1. Wrong answer -> the explanation shows right away, and the question goes to revision.
 //  2. TUKKA DETECTOR: for each answer the student marks "Pakka" (sure) or "Tukka" (guess).
 //     A correct tukka is NOT counted as learnt — it goes to revision like a wrong answer.
 //     WHY: normal quizzes reward lucky guesses; this one shows what you really know.
@@ -9,9 +9,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { saveAttempt } from '../progress.js'
 import { addToDeck } from '../revision.js'
-import { fmtTime } from './VideoPlayer.jsx'
 
-export default function QuizView({ lesson, onSeek }) {
+export default function QuizView({ lesson }) {
   const questions = lesson.quiz || []
   const [answers, setAnswers] = useState({}) // question index -> chosen option index
   const [guess, setGuess] = useState({}) // question index -> true if "tukka"
@@ -55,7 +54,7 @@ export default function QuizView({ lesson, onSeek }) {
     return () => window.removeEventListener('keydown', onKey)
   }) // re-bind each render so the handler sees the latest state
 
-  if (!questions.length) return <p className="muted">No quiz was generated for this video.</p>
+  if (!questions.length) return <p className="muted">No quiz was generated for this topic.</p>
 
   const retry = () => {
     setAnswers({})
@@ -114,11 +113,6 @@ export default function QuizView({ lesson, onSeek }) {
                   {isRight(i) ? (guess[i] ? '✓ Correct — but it was a tukka. ' : '✓ Correct. ') : '✗ Not quite. '}
                   {q.explanation}
                 </p>
-                {(!isRight(i) || guess[i]) && onSeek && (
-                  <button className="time-chip" onClick={() => onSeek(q.timestamp_sec)}>
-                    ▶ Rewatch at {fmtTime(q.timestamp_sec)}
-                  </button>
-                )}
               </div>
             )}
           </fieldset>

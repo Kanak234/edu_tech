@@ -1,11 +1,9 @@
-// LessonPage.jsx — the study pack for one lecture: video on the left, tabs on the right
-// (Notes · Quiz · Mind map · 3D Lab · Concepts).
-// FLOW: lesson comes from router state (just analysed) or GET /api/lecture/:id (opened later).
-// Clicking any timestamp calls player.seek() so the video jumps to that second.
-import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
+// LessonPage.jsx — the study pack for one chapter: topic card + summary + doubt box on the left,
+// tabs on the right (Notes · Quiz · Mind map · 3D Lab · Flashcards).
+// FLOW: lesson comes from router state (just opened in Study) or GET /api/lecture/:id (shared link / offline).
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { api } from '../api.js'
-import VideoPlayer from '../components/VideoPlayer.jsx'
 import NotesView from '../components/NotesView.jsx'
 import QuizView from '../components/QuizView.jsx'
 import MindMap from '../components/MindMap.jsx'
@@ -28,7 +26,7 @@ const SESSION_KEY = 'vidya.lastLesson'
 export function sourceLabel(source = '') {
   if (source === 'demo') return 'Sample data'
   const model = source.startsWith('nemotron') ? 'Nemotron (backup)' : 'Gemini'
-  const via = source.endsWith('transcript') ? 'captions' : source.endsWith('notes') ? 'notes' : source.endsWith('vision') ? 'photo' : source.endsWith('topic') ? 'syllabus topic' : source.endsWith('title') ? 'video title only (video could not be opened)' : 'video'
+  const via = source.endsWith('vision') ? 'photo' : 'syllabus topic'
   return `${model} · ${via}`
 }
 
@@ -47,11 +45,6 @@ export default function LessonPage() {
   })
   const [error, setError] = useState('')
   const [tab, setTab] = useState('notes')
-  const playerRef = useRef(null)
-  // ?t=123 in a shared link opens the video at that second (see ShareBar.jsx).
-  const [params] = useSearchParams()
-  const startAt = Math.max(0, parseInt(params.get('t') || '0', 10) || 0)
-  const [lastSeek, setLastSeek] = useState(startAt)
 
   useEffect(() => {
     if (lesson) {
@@ -74,18 +67,11 @@ export default function LessonPage() {
   }
   if (!lesson) return <div className="loading-page"><div className="spinner" /> Loading lesson…</div>
 
-  const hasVideo = Boolean(lesson.video_id)
-  const seek = (sec) => {
-    if (!hasVideo) return
-    playerRef.current?.seek(sec)
-    window.matchMedia('(max-width: 900px)').matches && window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
   return (
     <div className="lesson">
       <div className="lesson-head">
         <div>
-          <p className="eyebrow">{lesson.subject || 'Lecture'} · {lesson.language}</p>
+          <p className="eyebrow">{lesson.subject || 'Topic'} · {lesson.language}</p>
           <h1>{lesson.title}</h1>
         </div>
         <div className="chips">
@@ -99,30 +85,25 @@ export default function LessonPage() {
 
       <div className="lesson-grid">
         <aside className="lesson-side">
-          {hasVideo ? (
-            <VideoPlayer ref={playerRef} videoId={lesson.video_id} title={lesson.title}
-              initialStart={startAt} onSeeked={setLastSeek} />
-          ) : (
-            lesson.topic ? (
-              <div className="card topic-hero">
-                <p className="eyebrow">Class {lesson.topic.cls} · {lesson.topic.subject}</p>
-                <h3>{lesson.topic.title}</h3>
-                <div className="row">
-                  {lesson.links?.ncert_textbook && <a className="btn btn-ghost btn-small" href={lesson.links.ncert_textbook} target="_blank" rel="noopener noreferrer">📘 NCERT textbook ↗</a>}
-                  {lesson.links?.diksha && <a className="btn btn-ghost btn-small" href={lesson.links.diksha} target="_blank" rel="noopener noreferrer">DIKSHA ↗</a>}
-                  <Link className="btn btn-ghost btn-small" to="/learn">← All topics</Link>
-                </div>
+          {lesson.topic ? (
+            <div className="card topic-hero">
+              <p className="eyebrow">Class {lesson.topic.cls} · {lesson.topic.subject}</p>
+              <h3>{lesson.topic.title}</h3>
+              <div className="row">
+                {lesson.links?.ncert_textbook && <a className="btn btn-ghost btn-small" href={lesson.links.ncert_textbook} target="_blank" rel="noopener noreferrer">📘 NCERT textbook ↗</a>}
+                {lesson.links?.diksha && <a className="btn btn-ghost btn-small" href={lesson.links.diksha} target="_blank" rel="noopener noreferrer">DIKSHA ↗</a>}
+                <Link className="btn btn-ghost btn-small" to="/learn">← All topics</Link>
               </div>
-            ) : (
-              <div className="video-placeholder card">🎬 Sample lesson — no video attached</div>
-            )
+            </div>
+          ) : (
+            <Link className="btn btn-ghost btn-small" to="/learn">← All topics</Link>
           )}
-          <ShareBar lesson={lesson} atSec={lastSeek} />
+          <ShareBar lesson={lesson} />
           <div className="card">
             <h3>Summary</h3>
             <p>{lesson.summary}</p>
           </div>
-          <DoubtBox lesson={lesson} onSeek={hasVideo ? seek : null} />
+          <DoubtBox lesson={lesson} />
         </aside>
 
         <section className="lesson-main">
@@ -140,8 +121,8 @@ export default function LessonPage() {
             ))}
           </div>
           <div className="tab-body" role="tabpanel">
-            {tab === 'notes' && <NotesView notes={lesson.notes} onSeek={hasVideo ? seek : null} />}
-            {tab === 'quiz' && <QuizView lesson={lesson} onSeek={hasVideo ? seek : null} />}
+            {tab === 'notes' && <NotesView notes={lesson.notes} />}
+            {tab === 'quiz' && <QuizView lesson={lesson} />}
             {tab === 'mindmap' && <MindMap root={lesson.mindmap_root} branches={lesson.mindmap} />}
             {tab === 'lab' && <SimLab simulation={lesson.simulation} />}
             {tab === 'concepts' && <Flashcards key={lesson.id} concepts={lesson.key_concepts} />}

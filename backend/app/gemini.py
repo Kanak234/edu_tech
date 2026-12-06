@@ -1,6 +1,6 @@
 """
 gemini.py — the ONLY file that talks to the AI models.
-PRIMARY: Google Gemini (video, images, text).
+PRIMARY: Google Gemini (images, text).
 BACKUP:  NVIDIA Nemotron — only for TEXT tasks, only when Gemini fails (quota/limit/outage).
 Every result carries "_provider" ("gemini" or "nemotron") so the app can show HONESTLY
 which model answered (callers turn it into the `source` label shown in the UI).
@@ -44,13 +44,6 @@ def _client():
     return genai.Client(api_key=settings.gemini_api_key)
 
 
-def youtube_part(url: str):
-    """A Gemini 'part' that points at a YouTube video — Gemini watches the video itself."""
-    from google.genai import types
-
-    return types.Part(file_data=types.FileData(file_uri=url, mime_type="video/*"))
-
-
 def image_part(data: bytes, mime_type: str):
     """A Gemini 'part' holding an uploaded image (the NIDAN worksheet photo)."""
     from google.genai import types
@@ -73,7 +66,7 @@ def _parse_json(text: str) -> dict[str, Any]:
 
 def generate_json(parts: list[Any], schema: type, *, temperature: float = 0.3) -> dict[str, Any]:
     """
-    Send `parts` (text / video / image) to Gemini and get back a dict that follows
+    Send `parts` (text / image) to Gemini and get back a dict that follows
     `schema`. If Gemini fails and the request is TEXT-ONLY, retry once with Nemotron.
     The returned dict has "_provider" = "gemini" | "nemotron".
     """
@@ -233,7 +226,7 @@ def _gemini_json(parts: list[Any], schema: type, temperature: float) -> dict[str
             break
         except GeminiError:
             raise
-        except Exception as exc:  # network errors, quota, unsupported video ...
+        except Exception as exc:  # network errors, quota, retired model ...
             log.warning("Gemini call failed on %s: %s", model, exc)
             # Quota over / model missing → the next model has its own limit; anything else → stop.
             if i == len(models) - 1 or not _gemini_retryable(exc):

@@ -3,10 +3,9 @@
 // costs 10 seconds instead of re-watching 40 minutes. Backend: POST /api/doubt (lecture.py).
 import { useState } from 'react'
 import { api } from '../api.js'
-import { fmtTime } from './VideoPlayer.jsx'
 import MicButton from './MicButton.jsx'
 
-export default function DoubtBox({ lesson, onSeek }) {
+export default function DoubtBox({ lesson }) {
   const [q, setQ] = useState('')
   const [loading, setLoading] = useState(false)
   const [items, setItems] = useState([]) // [{q, answer, timestamp_sec, follow_up, source}]
@@ -45,9 +44,6 @@ export default function DoubtBox({ lesson, onSeek }) {
           <p className="muted small">Q: {it.q}</p>
           <p className="answer-text">{it.answer}</p>
           <div className="row">
-            {it.timestamp_sec >= 0 && onSeek && (
-              <button className="time-chip" onClick={() => onSeek(it.timestamp_sec)}>▶ Explained at {fmtTime(it.timestamp_sec)}</button>
-            )}
             {['demo', 'offline'].includes(it.source) ? <span className="chip chip-warn">From chapter notes</span>
               : <span className="chip">{it.source?.startsWith('nemotron') ? 'AI answer (Nemotron backup)' : 'AI answer (Gemini)'}</span>}
           </div>

@@ -1,5 +1,8 @@
 # PRD: VIDYA (Smart Education)
 
+> **Update 6 Dec 2026:** the YouTube "Lecture Lens" feature was removed (Gemini could not open videos; captions blocked on the server). Sections about pasting a YouTube link, video timestamps or the video player are historical. Current product: Class 6–12 chapter study packs, voice doubts, 3D labs, Time Map, NIDAN.
+
+
 ## 1. Overview
 VIDYA turns passive YouTube learning into active learning, and gives teachers an AI diagnosis of children's worksheet mistakes (NIDAN). Built for the Google Elite Hackathon 2026 final (11 Dec 2026, SGSU Bhopal). Judging weights: Functionality 40%, UX 20%, Technical complexity 20%, Innovation 10%, Pitch 10%, plus a bonus for Google Cloud use.
 
