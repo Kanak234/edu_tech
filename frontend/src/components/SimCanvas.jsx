@@ -19,7 +19,7 @@ function webglAvailable() {
   }
 }
 
-export default function SimCanvas({ templateId, params, playing, resetKey, onReadouts, onLegend }) {
+export default function SimCanvas({ templateId, params, playing, resetKey, onReadouts, onLegend, onPick }) {
   const hostRef = useRef(null)
   const simRef = useRef(null)
   const playingRef = useRef(playing)
@@ -85,6 +85,25 @@ export default function SimCanvas({ templateId, params, playing, resetKey, onRea
     ro.observe(host)
     resize()
 
+    // TAP TO INSPECT: a short tap (not a drag-to-rotate) casts a ray from the camera through the
+    // finger; templates that support it (e.g. solar_system.pick) return a fact card.
+    const ray = new THREE.Raycaster()
+    let down = null
+    const onDown = (e) => { down = [e.clientX, e.clientY] }
+    const onUp = (e) => {
+      if (!down || !sim.pick) return
+      const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1])
+      down = null
+      if (moved > 6) return // that was a drag, not a tap
+      const rect = renderer.domElement.getBoundingClientRect()
+      const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1)
+      ray.setFromCamera(ndc, camera)
+      const info = sim.pick(ray)
+      if (info) onPick?.(info)
+    }
+    renderer.domElement.addEventListener('pointerdown', onDown)
+    renderer.domElement.addEventListener('pointerup', onUp)
+
     const clock = new THREE.Clock()
     let frame
     let sinceReadout = 1
@@ -104,6 +123,8 @@ export default function SimCanvas({ templateId, params, playing, resetKey, onRea
 
     return () => {
       cancelAnimationFrame(frame)
+      renderer.domElement.removeEventListener('pointerdown', onDown)
+      renderer.domElement.removeEventListener('pointerup', onUp)
       ro.disconnect()
       controls.dispose()
       ;[...scene.children].forEach(disposeObject)

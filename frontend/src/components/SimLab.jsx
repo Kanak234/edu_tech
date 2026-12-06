@@ -5,6 +5,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getCatalog } from '../api.js'
 import SimCanvas from './SimCanvas.jsx'
+import SimQuiz from './SimQuiz.jsx'
+import PeriodicPicker from './PeriodicPicker.jsx'
 
 const defaultsFor = (spec) => Object.fromEntries(Object.entries(spec.params).map(([k, v]) => [k, v.default]))
 
@@ -17,6 +19,9 @@ export default function SimLab({ simulation, standalone = false, subject = 'All'
   const [resetKey, setResetKey] = useState(0)
   const [readouts, setReadouts] = useState([])
   const [legend, setLegend] = useState([])
+  const [quizOpen, setQuizOpen] = useState(false) // 🎯 quick quiz panel
+  const [picked, setPicked] = useState(null) // fact card of a tapped 3D object (solar system)
+  const [quizKey, setQuizKey] = useState(0) // new key = new questions from the current slider values
 
   useEffect(() => {
     getCatalog().then(setCatalog).catch((e) => setError(e.message))
@@ -39,12 +44,17 @@ export default function SimLab({ simulation, standalone = false, subject = 'All'
     setTemplateId(id)
     setParams(simulation?.template_id === id ? simulation.params : defaultsFor(catalog[id]))
     setPlaying(true)
+    setQuizOpen(false)
+    setPicked(null)
   }
+  // Params with unit "element" are chosen on the periodic table, not with a slider.
+  const sliderParams = Object.entries(spec.params).filter(([, s]) => s.unit !== 'element')
+  const hasPicker = Object.values(spec.params).some((s) => s.unit === 'element')
 
   return (
     <div className="simlab">
       {!simulation && !standalone && (
-        <div className="alert alert-info">No simulation matched this lecture exactly — explore any of the 14 labs below.</div>
+        <div className="alert alert-info">No simulation matched this topic exactly — explore any of the labs below.</div>
       )}
       <div className="simlab-top">
         <div>
@@ -69,6 +79,10 @@ export default function SimLab({ simulation, standalone = false, subject = 'All'
         </label>
       </div>
 
+      {hasPicker && (
+        <PeriodicPicker a={params.element_a} b={params.element_b}
+          onPick={(ab) => { setParams({ ...params, ...ab }); setQuizOpen(false) }} />
+      )}
       <div className="simlab-grid">
         <div className="sim-stage">
           <SimCanvas
@@ -79,10 +93,12 @@ export default function SimLab({ simulation, standalone = false, subject = 'All'
             resetKey={resetKey}
             onReadouts={setReadouts}
             onLegend={setLegend}
+            onPick={setPicked}
           />
           <div className="sim-controls-overlay">
             <button className="btn btn-small" onClick={() => setPlaying((v) => !v)}>{playing ? '❚❚ Pause' : '▶ Play'}</button>
             <button className="btn btn-small" onClick={() => setResetKey((k) => k + 1)}>↺ Restart</button>
+            <button className="btn btn-small btn-quiz" onClick={() => { setQuizKey((k) => k + 1); setQuizOpen(true) }}>🎯 Quick quiz</button>
             {aiParams && (
               <button className="btn btn-small" onClick={() => { setParams(aiParams); setResetKey((k) => k + 1) }}>
                 Lecture values
@@ -97,9 +113,26 @@ export default function SimLab({ simulation, standalone = false, subject = 'All'
         </div>
 
         <div className="sim-panel">
+          {picked && (
+            <div className="card pick-card">
+              <div className="row-between">
+                <h4>{picked.title}</h4>
+                <button className="btn btn-ghost btn-small" onClick={() => setPicked(null)} aria-label="Close">✕</button>
+              </div>
+              <p className="muted small">{picked.kind}</p>
+              <dl className="readouts">
+                {picked.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+              </dl>
+              <p className="small">💡 {picked.fact}</p>
+              {picked.india && <p className="small">🇮🇳 {picked.india}</p>}
+            </div>
+          )}
+          {quizOpen && (
+            <SimQuiz key={quizKey} templateId={templateId} params={params} title={spec.title} onClose={() => setQuizOpen(false)} />
+          )}
           <div className="card">
             <h4>Controls</h4>
-            {Object.entries(spec.params).map(([name, s]) => (
+            {sliderParams.map(([name, s]) => (
               <div key={name} className="slider">
                 <label htmlFor={`p-${name}`}>
                   <span>{s.label}</span>

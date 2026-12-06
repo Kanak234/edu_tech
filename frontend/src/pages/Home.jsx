@@ -11,7 +11,7 @@ const TILES = [
   { to: '/learn', k: 'learn', icon: '📚', title: 'Study a topic', hi: 'Class 6–12 ka koi bhi chapter',
     text: 'Pick your class → topic. Get notes, quiz and ask any doubt (type or speak).' },
   { to: '/lab', k: 'lab', icon: '🧪', title: '3D Lab', hi: 'Khud karke dekho',
-    text: '14 experiments — move sliders and see physics, chemistry, biology live.' },
+    text: '20 experiments — move sliders and see physics, chemistry, biology live.' },
   { to: '/map', k: 'map', icon: '🗺️', title: 'Time Map', hi: 'Itihaas ka naksha',
     text: 'See how the world map looked in any year — for History & Geography.' },
   { to: '/progress', k: 'progress', icon: '🔁', title: 'Revise my mistakes', hi: 'Galat sawaal dobara',

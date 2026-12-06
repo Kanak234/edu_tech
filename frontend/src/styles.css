@@ -386,3 +386,31 @@ kbd { font-family: inherit; font-size: 0.75rem; padding: 0.05rem 0.4rem; border:
 .spinner-inline { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(127,127,127,.3); border-top-color: var(--accent, #7c5cff); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -2px; margin-right: 6px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .world-map .region.official { opacity: 1; fill-opacity: 1; }
+
+/* ---- 3D Lab: quick quiz + periodic table ---- */
+.sim-quiz { border: 1px solid var(--accent, #7c5cff); }
+.sim-quiz h4 { margin: 0; }
+.quiz-q { font-weight: 600; margin: 8px 0; }
+.quiz-options { display: grid; gap: 6px; }
+.quiz-score { font-size: 1.3rem; margin: 6px 0; }
+.btn-quiz { background: var(--accent, #7c5cff); color: #fff; }
+.ptable-wrap { margin-bottom: 12px; }
+.ptable-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ptable-head h4 { margin: 0; }
+.pt-now { color: var(--accent, #7c5cff); text-decoration: underline; }
+.ptable { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 3px; margin: 8px 0; max-width: 680px; }
+.pt-cell { aspect-ratio: 1; min-width: 26px; border: 1px solid rgba(0,0,0,.25); border-radius: 6px; padding: 1px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; color: #0b1020; }
+.pt-cell small { font-size: .55rem; opacity: .75; }
+.pt-cell b { font-size: .85rem; }
+.pt-cell:hover, .pt-cell:focus-visible { outline: 2px solid #fff; z-index: 1; }
+.pt-cell.pt-a { outline: 3px solid #facc15; transform: scale(1.08); }
+.pt-cell.pt-b { outline: 3px solid #22d3ee; transform: scale(1.08); }
+.pt-alkali { background: #f0abfc; } .pt-alkaline { background: #fdba74; } .pt-metal { background: #cbd5e1; }
+.pt-metalloid { background: #d9f99d; } .pt-nonmetal { background: #86efac; } .pt-halogen { background: #fde047; } .pt-noble { background: #a5f3fc; }
+.pt-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .75rem; }
+.pt-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.pt-famous { flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+@media (max-width: 600px) { .pt-cell b { font-size: .7rem; } .pt-cell small { display: none; } .pt-cell { min-width: 18px; } }
+.pick-card { border: 1px solid #facc15; }
+.pick-card h4 { margin: 0; font-size: 1.1rem; }

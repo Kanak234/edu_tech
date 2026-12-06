@@ -90,7 +90,7 @@ def test_sanitize_rejects_unknown_template():
 def test_health_and_catalog():
     assert client.get("/api/health").json()["status"] == "ok"
     catalog = client.get("/api/simulations").json()
-    assert len(catalog) == 14 and catalog["dna"]["subject"] == "Biology" and catalog["pendulum"]["params"]["length"]["max"] == 4
+    assert len(catalog) == 20 and catalog["dna"]["subject"] == "Biology" and catalog["reaction"]["subject"] == "Chemistry" and catalog["pendulum"]["params"]["length"]["max"] == 4
 
 
 TOPIC = "c9-scie-motion"
@@ -302,3 +302,21 @@ def test_ask_question_on_topic_uses_ai_with_topic_context(monkeypatch):
     d = client.post("/api/doubt", json={"lesson_id": f"topic:{topic['id']}", "question": "Why do we fall forward when a bus stops?"}).json()
     assert d["answer"] == "Because F = ma." and d["source"] == "gemini-notes"
     assert "Class 9 Science" in seen[0][0] and "Newton" in seen[0][0]
+
+
+def test_new_labs_are_linked_to_chapters():
+    # Every chapter's lab id must exist in the catalog (else the 3D tab would be empty).
+    from app.curriculum import TOPICS
+    from app.simulations import SIM_CATALOG
+    assert all(t["lab"] in SIM_CATALOG for t in TOPICS if t["lab"])
+    labs = {t["lab"] for t in TOPICS}
+    assert {"ac_generator", "transformer", "electrolysis", "reaction", "cell_division", "heart"} <= labs
+
+
+def test_region_info_offline_fallback():
+    object.__setattr__(settings, "gemini_api_key", "")
+    try:
+        r = client.post("/api/region", json={"name": "Some Kingdom", "ruler": "Big Empire", "era": "1600", "era_note": "note"})
+        assert r.status_code == 200 and "Big Empire" in r.json()["summary"]
+    finally:
+        object.__setattr__(settings, "gemini_api_key", "test-key")

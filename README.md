@@ -1,6 +1,6 @@
 # VIDYA — Smart Education with Gemini
 
-**A free study helper for Class 6–12: pick a chapter and get notes, a quiz, a mind map, flashcards, doubts answered by voice in Hindi or English, and 14 interactive 3D labs. Teachers use NIDAN to find *why* a child makes mistakes.**
+**A free study helper for Class 6–12: pick a chapter and get notes, a quiz, a mind map, flashcards, doubts answered by voice in Hindi or English, and 20 interactive 3D labs. Teachers use NIDAN to find *why* a child makes mistakes.**
 
 Built for the **Google Elite Hackathon 2026 — Digital Campus on Google Cloud Hack Sprint** (theme: *Smart Education*), SGSU Bhopal.
 
@@ -22,7 +22,7 @@ Built for the **Google Elite Hackathon 2026 — Digital Campus on Google Cloud H
 
 | Module | For | What happens |
 |---|---|---|
-| **3D Lab** | Students (Class 6–12 + college) | 14 hand-built simulations with sliders and live formulas, grouped by subject. **Physics:** projectile, pendulum, spring–mass (SHM), waves, convex lens image formation, Ohm's-law circuit. **Chemistry:** Bohr atom, gas laws (kinetic theory), VSEPR molecule shapes. **Biology:** plant & animal cell, DNA double helix with unzipping. **Astronomy:** solar system (Kepler). **CS:** sorting, BST. |
+| **3D Lab** | Students (Class 6–12 + college) | 20 hand-built simulations with sliders, live formulas and a **🎯 Quick quiz** that uses your own slider values. **Physics:** projectile, pendulum, spring–mass (SHM), waves, convex lens, Ohm's-law circuit, **AC generator** and **transformer** (EM induction). **Chemistry:** **Periodic Table reactions** (pick 2 elements → balanced equation, ionic/covalent bond, electrons moving), **electrolysis** (water 2 : 1, copper plating, Faraday's law), Bohr atom, gas laws, VSEPR shapes. **Biology:** **mitosis & meiosis**, **human heart & double circulation**, plant & animal cell, DNA. **Astronomy:** solar system — **tap the Sun, any planet or the Moon** for real facts and India's missions (Aditya-L1, Chandrayaan-3, Mangalyaan). **CS:** sorting, BST. |
 | **Class 6–12 library** | Students | 190 syllabus topics (CBSE/NCERT): Science, Maths, Social Science (History, Geography, Civics, Economics), Physics, Chemistry, Biology, CS. Every topic has an **AI study pack** (notes, quiz, mind map, 3D lab), an **Ask a question** box, and links to official NCERT books. Works offline from built-in key points. |
 | **Time Map** | Students | The world's borders from **3000 BCE to 2010** on one slider, with India-first notes for each era. Zoom to Asia, South Asia or Europe. Linked from history topics. |
 | **NIDAN** | Teachers | Photo of a child's worksheet (subtraction/addition/Hindi/English reading). Gemini Vision checks each answer, finds the **mistake pattern** (e.g. "subtracts the smaller digit from the larger instead of borrowing"), and gives 5 targeted practice questions, a classroom tip and a Hindi message for parents. |
@@ -54,6 +54,12 @@ Known gaps are listed honestly in [docs/GAPS.md](docs/GAPS.md).
 | 3D Lab: BST | NIDAN diagnosis |
 |---|---|
 | ![BST](docs/screenshots/lab_bst.png) | ![NIDAN](docs/screenshots/nidan.png) |
+
+### v1.5 — more labs, official India map (6 Dec 2026)
+- 6 new 3D labs: AC generator, transformer, Periodic Table reactions, electrolysis, mitosis & meiosis, human heart.
+- 🎯 Quick quiz in every lab (questions use your slider values; wrong answers go to Revise).
+- Solar system: tap any body for its facts card; the camera follows it.
+- Time Map: India shown with the **official Government of India boundary** (1945/1960/2010); tap any region → period + summary.
 
 ### v1.4 — YouTube video feature removed (6 Dec 2026)
 Gemini could not open YouTube videos reliably (403) and captions were blocked on the server, so

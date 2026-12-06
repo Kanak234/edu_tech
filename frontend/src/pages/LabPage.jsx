@@ -1,11 +1,11 @@
-// LabPage.jsx — all 14 3D labs in one place (also our offline stage backup).
+// LabPage.jsx — all 20 3D labs in one place (also our offline stage backup).
 // Subject tabs (Physics / Chemistry / Biology / …) filter the list; class levels 6–12 are shown on every lab.
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getCatalog } from '../api.js'
 import SimLab from '../components/SimLab.jsx'
 
-const FIRST = { Physics: 'projectile', Chemistry: 'molecule', Biology: 'cell', Astronomy: 'solar_system', 'Computer Science': 'sorting' }
+const FIRST = { Physics: 'projectile', Chemistry: 'reaction', Biology: 'cell', Astronomy: 'solar_system', 'Computer Science': 'sorting' }
 
 export default function LabPage() {
   const [catalog, setCatalog] = useState(null)

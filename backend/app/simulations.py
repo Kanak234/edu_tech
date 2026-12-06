@@ -181,6 +181,79 @@ SIM_CATALOG: dict[str, dict[str, Any]] = {
             "spin": ["Rotation speed", 0, 2, 0.1, 0.5, "×"],
         },
     },
+    # ---- Added Dec 2026: EM induction, cell division, heart, electrolysis, periodic-table reactions
+    "ac_generator": {
+        "subject": "Physics",
+        "classes": "Class 10, 12",
+        "title": "AC Generator (EM Induction)",
+        "subjects": ["physics", "electromagnetic induction", "faraday", "generator", "alternating current", "magnetic effects"],
+        "description": "A coil spins between N and S poles; the changing flux induces an AC emf e = NBAω sin ωt, drawn live as a graph.",
+        "params": {
+            "turns": ["Number of turns N", 10, 200, 10, 50, ""],
+            "field": ["Magnetic field B", 0.1, 1, 0.05, 0.5, "T"],
+            "speed": ["Rotation speed", 0.2, 3, 0.1, 1, "rev/s"],
+        },
+    },
+    "transformer": {
+        "subject": "Physics",
+        "classes": "Class 10, 12",
+        "title": "Transformer (Mutual Induction)",
+        "subjects": ["physics", "transformer", "mutual induction", "alternating current", "step up", "step down"],
+        "description": "Primary and secondary coils on an iron core; Vs/Vp = Ns/Np. Changing flux flows round the core and reverses with the AC.",
+        "params": {
+            "primary_turns": ["Primary turns Np", 50, 1000, 10, 200, ""],
+            "secondary_turns": ["Secondary turns Ns", 10, 2000, 10, 400, ""],
+            "input_voltage": ["Input voltage Vp", 6, 240, 1, 12, "V"],
+            "load": ["Load resistance", 2, 200, 1, 20, "Ω"],
+        },
+    },
+    "electrolysis": {
+        "subject": "Chemistry",
+        "classes": "Class 10, 12",
+        "title": "Electrolysis",
+        "subjects": ["chemistry", "electrolysis", "electrochemistry", "faraday", "electroplating", "chemical effects of current"],
+        "description": "Ions move to the electrodes; water splits into H₂ and O₂ (2 : 1), or copper plates the cathode. Faraday's law gives the amounts.",
+        "params": {
+            "electrolyte": ["Electrolyte (0 water, 1 CuSO₄)", 0, 1, 1, 0, ""],
+            "voltage": ["Battery voltage", 0, 12, 0.5, 6, "V"],
+            "concentration": ["Concentration", 0.1, 2, 0.1, 1, "M"],
+        },
+    },
+    "reaction": {
+        "subject": "Chemistry",
+        "classes": "Class 8, 9, 10, 11",
+        "title": "Periodic Table Reactions",
+        "subjects": ["chemistry", "periodic table", "chemical reaction", "ionic bond", "covalent bond", "valency", "metals and non-metals", "balanced equation"],
+        "description": "Pick two elements on the periodic table and watch them react: balanced equation, ionic or covalent bond, electrons moving.",
+        "params": {
+            "element_a": ["Element 1 (atomic no.)", 1, 53, 1, 11, "element"],
+            "element_b": ["Element 2 (atomic no.)", 1, 53, 1, 17, "element"],
+            "speed": ["Animation speed", 0.3, 2, 0.1, 1, "×"],
+        },
+    },
+    "cell_division": {
+        "subject": "Biology",
+        "classes": "Class 10, 11",
+        "title": "Mitosis & Meiosis",
+        "subjects": ["biology", "cell division", "mitosis", "meiosis", "cell cycle", "chromosomes", "reproduction"],
+        "description": "Chromosomes condense, line up and separate phase by phase; mitosis makes 2 identical cells, meiosis makes 4 haploid cells.",
+        "params": {
+            "division": ["Type (0 mitosis, 1 meiosis)", 0, 1, 1, 0, ""],
+            "pairs": ["Chromosome pairs (n)", 1, 4, 1, 2, ""],
+            "speed": ["Speed", 0.2, 2, 0.1, 0.6, "×"],
+        },
+    },
+    "heart": {
+        "subject": "Biology",
+        "classes": "Class 10, 11",
+        "title": "Human Heart & Circulation",
+        "subjects": ["biology", "heart", "circulation", "double circulation", "blood", "life processes", "body fluids", "transportation"],
+        "description": "Four chambers beat in order; blood turns red in the lungs and blue in the body — double circulation, with cardiac output.",
+        "params": {
+            "heart_rate": ["Heart rate", 40, 180, 1, 72, "bpm"],
+            "stroke_volume": ["Stroke volume", 40, 120, 5, 70, "mL"],
+        },
+    },
 }
 
 
