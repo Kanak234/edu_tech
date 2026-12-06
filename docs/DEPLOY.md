@@ -16,6 +16,13 @@ On Windows, run it from **Git Bash** or Cloud Shell (shell.cloud.google.com, whi
 
 At the end it prints the live URL and calls `/api/health`. Check that `"ai_connected": true` and `"storage": "firestore"`.
 
+## Testing deploy on Vercel (before Google Cloud is ready)
+`vercel.json` + `api/index.py` run the SAME FastAPI app as a Vercel Python function, and Vercel serves the React build.
+1. vercel.com → Add New → Project → import `Kanak234/edu_tech` (leave Framework = Other, keep the settings from vercel.json).
+2. Environment Variables: `GEMINI_API_KEY`, `NEMOTRON_API_KEY`, `NEMOTRON_MODEL`, and optionally `TEACHER_PIN`.
+3. Deploy, then open `<url>/api/health`.
+Limits: storage is temporary (`/tmp`), so cache and NIDAN reports can disappear. Each request has a 60 s limit. Use Cloud Run for the final demo.
+
 ## Deploy from GitHub (keys in GitHub Secrets)
 The repo is public, so keys live only in **GitHub Secrets**. They are readable only inside GitHub Actions, so the workflow `.github/workflows/deploy.yml` copies them into **Google Secret Manager** and Cloud Run reads them from there.
 1. Repo → Settings → Secrets and variables → Actions. Add `GCP_PROJECT_ID`, `GCP_SA_KEY` (service-account JSON), and optionally `NEMOTRON_API_KEY`, `GEMINI_API_KEY`, `TEACHER_PIN`. You can also add a repository *variable* `NEMOTRON_MODEL`.
