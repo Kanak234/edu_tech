@@ -84,7 +84,22 @@ def generate_json(parts: list[Any], schema: type, *, temperature: float = 0.3) -
         if not (text_only and settings.nemotron_configured):
             raise
         log.warning("Gemini failed (%s) — using Nemotron backup", gem_err)
-        return {**_nemotron_json("\n\n".join(parts), schema, temperature), "_provider": "nemotron"}
+        try:
+            return {**_nemotron_json("\n\n".join(parts), schema, temperature), "_provider": "nemotron"}
+        except GeminiError as nem_err:
+            # Report BOTH reasons — otherwise the user only sees "Nemotron timed out" and never
+            # learns that the real problem was Gemini (quota / key).
+            raise GeminiError(f"Gemini: {_short(gem_err)} | Nemotron: {_short(nem_err)}") from nem_err
+
+
+def _short(err: Exception) -> str:
+    from .lecture import short_reason  # lazy: lecture imports this module
+    return short_reason(err)
+
+
+def _gemini_retryable(exc: Exception) -> bool:
+    msg = str(exc).lower()
+    return "429" in msg or "resource_exhausted" in msg or "quota" in msg or "404" in msg or "not found" in msg
 
 
 def _nemotron_json(prompt: str, schema: type, temperature: float) -> dict[str, Any]:
@@ -99,15 +114,15 @@ def _nemotron_json(prompt: str, schema: type, temperature: float) -> dict[str, A
 
     schema_json = json.dumps(schema.model_json_schema())
 
-    def call(no_thinking: bool) -> dict:
+    def call(no_thinking: bool, model: str) -> dict:
         msg = {
-            "model": settings.nemotron_model,
+            "model": model,
             "temperature": temperature,
             "max_tokens": 4000,
             "messages": [
                 # "detailed thinking off" = NVIDIA's switch to skip the long reasoning phase. WHY: with
                 # thinking on, the big model takes 60 s+ and Vercel kills the request (504).
-                {"role": "system", "content": ("detailed thinking off\n" if no_thinking else "")
+                {"role": "system", "content": ("detailed thinking off\n/no_think\n" if no_thinking else "")
                     + "You are a precise teacher. Reply with ONE valid JSON object only — "
                       "no markdown, no explanations — that matches this JSON Schema:\n" + schema_json},
                 {"role": "user", "content": prompt},
@@ -123,13 +138,29 @@ def _nemotron_json(prompt: str, schema: type, temperature: float) -> dict[str, A
         with urllib.request.urlopen(req, timeout=settings.nemotron_timeout) as resp:  # noqa: S310
             return json.loads(resp.read().decode("utf-8"))
 
-    try:
+    def call_model(model: str) -> dict:
         try:
-            payload = call(no_thinking=True)
+            return call(True, model)
         except urllib.error.HTTPError as http_err:
             if http_err.code != 400:
                 raise
-            payload = call(no_thinking=False)  # this model does not know the switch — plain call
+            return call(False, model)  # this model does not know the no-thinking switch — plain call
+
+    # Main backup model first; if it is too slow/unavailable, the small fast one (two tries fit in 60 s).
+    models = [settings.nemotron_model] + (
+        [settings.nemotron_fast_model] if settings.nemotron_fast_model and settings.nemotron_fast_model != settings.nemotron_model else [])
+    errors = []
+    payload = None
+    for model in models:
+        try:
+            payload = call_model(model)
+            break
+        except Exception as exc:
+            errors.append(f"{model.split('/')[-1]}: {str(exc)[:80]}")
+            log.warning("Nemotron model %s failed: %s", model, exc)
+    if payload is None:
+        raise GeminiError("Nemotron backup failed (" + "; ".join(errors) + ")")
+    try:
         text = payload["choices"][0]["message"]["content"] or ""
     except Exception as exc:
         raise GeminiError(f"Nemotron backup failed: {exc}") from exc
@@ -144,56 +175,69 @@ def _nemotron_json(prompt: str, schema: type, temperature: float) -> dict[str, A
 
 
 def ping() -> dict[str, Any]:
-    """Tiny live check of both AIs for /api/health?deep=1 — tells 'quota over' from 'bad key'."""
+    """Tiny live check of EVERY configured model for /api/health?deep=1.
+    Shows per model: ok / quota used up / key rejected / timeout — so we know which one works."""
+    import time
+    import urllib.request
     from .lecture import short_reason  # lazy: lecture imports this module
     out: dict[str, Any] = {}
-    try:
-        from google.genai import types
-        _client().models.generate_content(model=settings.gemini_model, contents=["Reply with: ok"],
-                                          config=types.GenerateContentConfig(max_output_tokens=5))
-        out["gemini"] = "ok"
-    except Exception as exc:
-        out["gemini"] = short_reason(exc)
+    gem: dict[str, str] = {}
+    for model in [settings.gemini_model, *[m for m in settings.gemini_fallback_models if m != settings.gemini_model]]:
+        try:
+            from google.genai import types
+            _client().models.generate_content(model=model, contents=["Reply with: ok"],
+                                              config=types.GenerateContentConfig(max_output_tokens=5))
+            gem[model] = "ok"
+        except Exception as exc:
+            gem[model] = short_reason(exc)
+    out["gemini"] = gem
     if not settings.nemotron_configured:
         out["nemotron"] = "not configured"
         return out
-    import time
-    import urllib.request
-    t0 = time.time()
-    try:
-        req = urllib.request.Request(
-            f"{settings.nemotron_base_url}/chat/completions", method="POST",
-            data=json.dumps({"model": settings.nemotron_model, "max_tokens": 5,
-                             "messages": [{"role": "system", "content": "detailed thinking off"},
-                                          {"role": "user", "content": "Reply with: ok"}]}).encode("utf-8"),
-            headers={"Authorization": f"Bearer {settings.nemotron_api_key}", "Content-Type": "application/json"},
-        )
-        with urllib.request.urlopen(req, timeout=20) as resp:  # noqa: S310
-            resp.read()
-        out["nemotron"] = f"ok ({time.time() - t0:.1f}s)"
-    except Exception as exc:
-        out["nemotron"] = str(exc)[:160]
+    nem: dict[str, str] = {}
+    for model in dict.fromkeys([settings.nemotron_model, settings.nemotron_fast_model]):
+        t0 = time.time()
+        try:
+            req = urllib.request.Request(
+                f"{settings.nemotron_base_url}/chat/completions", method="POST",
+                data=json.dumps({"model": model, "max_tokens": 5,
+                                 "messages": [{"role": "system", "content": "detailed thinking off\n/no_think"},
+                                              {"role": "user", "content": "Reply with: ok"}]}).encode("utf-8"),
+                headers={"Authorization": f"Bearer {settings.nemotron_api_key}", "Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310
+                resp.read()
+            nem[model] = f"ok ({time.time() - t0:.1f}s)"
+        except Exception as exc:
+            nem[model] = f"{str(exc)[:120]} ({time.time() - t0:.1f}s)"
+    out["nemotron"] = nem
     return out
 
 
 def _gemini_json(parts: list[Any], schema: type, temperature: float) -> dict[str, Any]:
     from google.genai import types
 
-    try:
-        response = _client().models.generate_content(
-            model=settings.gemini_model,
-            contents=parts,
-            config=types.GenerateContentConfig(
-                temperature=temperature,
-                response_mime_type="application/json",
-                response_schema=schema,
-            ),
-        )
-    except GeminiError:
-        raise
-    except Exception as exc:  # network errors, quota, unsupported video ...
-        log.warning("Gemini call failed: %s", exc)
-        raise GeminiError(f"Gemini request failed: {exc}") from exc
+    models = [settings.gemini_model] + [m for m in settings.gemini_fallback_models if m != settings.gemini_model]
+    response = None
+    for i, model in enumerate(models):
+        try:
+            response = _client().models.generate_content(
+                model=model,
+                contents=parts,
+                config=types.GenerateContentConfig(
+                    temperature=temperature,
+                    response_mime_type="application/json",
+                    response_schema=schema,
+                ),
+            )
+            break
+        except GeminiError:
+            raise
+        except Exception as exc:  # network errors, quota, unsupported video ...
+            log.warning("Gemini call failed on %s: %s", model, exc)
+            # Quota over / model missing → the next model has its own limit; anything else → stop.
+            if i == len(models) - 1 or not _gemini_retryable(exc):
+                raise GeminiError(f"Gemini request failed: {exc}") from exc
 
     # `.parsed` is filled when the SDK could map the JSON onto the schema.
     parsed = getattr(response, "parsed", None)

@@ -226,6 +226,31 @@ def _lesson_context(lesson: dict[str, Any]) -> str:
     return "\n".join(lines)[:20_000]
 
 
+def _offline_answer(lesson: dict, question: str, source: str) -> dict[str, Any]:
+    """Answer without AI: pick the lesson's key concept that shares the most words with the question."""
+    stop = {"the", "a", "an", "is", "are", "what", "why", "how", "of", "in", "to", "do", "does", "and", "when",
+            "kya", "hai", "hota", "hoti", "kaise", "kyun", "ka", "ki", "ke", "me", "mein", "se"}
+    q_words = set(re.findall(r"[a-z0-9]+", question.lower())) - stop
+    concepts = (lesson or {}).get("key_concepts", [])
+    best, best_score = None, 0
+    for c in concepts:
+        text = f"{c.get('term', '')} {c.get('explanation', '')}".lower()
+        score = len(q_words & set(re.findall(r"[a-z0-9]+", text)))
+        if score > best_score:
+            best, best_score = c, score
+    if best:
+        answer = f"{best['term']}: {best['explanation']}"
+    elif concepts:
+        # No word matched: give the chapter's main points so the student still has something to read.
+        answer = "Main points of this chapter:\n" + "\n".join(
+            f"• {c.get('term', '')}: {c.get('explanation', '')}" for c in concepts[:4])
+    else:
+        answer = "Please open the Notes tab of this topic — the answer is explained there."
+    if source == "offline":
+        answer = "(AI is busy, so this answer is from the chapter notes.)\n" + answer
+    return {"answer": answer, "timestamp_sec": -1, "follow_up": "", "source": source}
+
+
 def ask_doubt(lesson_id: str, question: str, language: str = "english") -> dict[str, Any]:
     from . import curriculum  # lazy import (curriculum imports this module)
 
@@ -242,27 +267,13 @@ def ask_doubt(lesson_id: str, question: str, language: str = "english") -> dict[
         lesson = {**curriculum._demo_pack(t), "source": "demo"} if t else None
     question = question.strip()
     if not lesson or lesson.get("source") == "demo" or settings.force_demo or not settings.ai_configured:
-        # Demo / offline: answer from the study pack's own key concepts — clearly labelled.
-        # Offline: pick the key concept that shares the most words with the question.
-        stop = {"the", "a", "an", "is", "are", "what", "why", "how", "of", "in", "to", "do", "does", "and", "when"}
-        q_words = set(re.findall(r"[a-z0-9]+", question.lower())) - stop
-        best, best_score = None, 0
-        for c in (lesson or {}).get("key_concepts", []):
-            text = f"{c.get('term', '')} {c.get('explanation', '')}".lower()
-            score = len(q_words & set(re.findall(r"[a-z0-9]+", text)))
-            if score > best_score:
-                best, best_score = c, score
-        if best:
-            answer = f"Sample mode (AI off) — closest point from the syllabus: {best['explanation']}"
-            if not best["term"].startswith("Key idea"):
-                answer = f"{best['term']}: {best['explanation']}"
-        else:
-            answer = ("Sample mode: the AI is not connected, so live doubt answers are unavailable. "
-                      "Check the Notes and Concepts tabs for this topic.")
-        return {"answer": answer, "timestamp_sec": -1, "follow_up": "", "source": "demo"}
+        return _offline_answer(lesson, question, "demo")
 
     prompt = (f"A student watching this lecture asks: \"{question}\"\n"
               "Answer like a patient teacher using the lecture's own explanation and examples. "
+              "Keep it SHORT and EASY: at most 5 short sentences, simple everyday words, one small "
+              "real-life example, no jargon (if a term is needed, explain it in brackets). "
+              "Write plain text only — no markdown, no LaTeX, no long formulas. "
               "If the lecture does not cover it, say so briefly and answer from standard textbook knowledge. "
               "Give the second in the video where it is best explained (-1 if not covered). "
               f"{LANGUAGE_RULES.get(language, LANGUAGE_RULES['english'])}")
@@ -277,7 +288,10 @@ def ask_doubt(lesson_id: str, question: str, language: str = "english") -> dict[
             raw = gemini.generate_json([f"LECTURE STUDY PACK:\n{_lesson_context(lesson)}\n\n{prompt}"], DoubtAI,
                                        temperature=0.2)
         except gemini.GeminiError as exc:
-            raise LectureError(f"Could not answer right now: {exc}", status=502) from exc
+            # Both AIs down (quota / timeout): never show the student an error — answer from the
+            # chapter's own key points instead, and say honestly that the AI was busy.
+            log.warning("Doubt AI failed, answering offline: %s", exc)
+            return _offline_answer(lesson, question, "offline")
     source = source.replace("gemini", raw.pop("_provider", "gemini"))
     ts = raw.get("timestamp_sec")
     return {"answer": str(raw.get("answer") or "")[:2000],

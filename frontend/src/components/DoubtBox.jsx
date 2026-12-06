@@ -43,13 +43,13 @@ export default function DoubtBox({ lesson, onSeek }) {
       {items.map((it, i) => (
         <div key={i} className="doubt-answer">
           <p className="muted small">Q: {it.q}</p>
-          <p>{it.answer}</p>
+          <p className="answer-text">{it.answer}</p>
           <div className="row">
             {it.timestamp_sec >= 0 && onSeek && (
               <button className="time-chip" onClick={() => onSeek(it.timestamp_sec)}>▶ Explained at {fmtTime(it.timestamp_sec)}</button>
             )}
-            {it.source === 'demo' ? <span className="chip chip-warn">Sample mode</span>
-              : <span className="chip">{it.source?.startsWith('nemotron') ? 'Answered by Nemotron (backup)' : 'Answered by Gemini'}</span>}
+            {['demo', 'offline'].includes(it.source) ? <span className="chip chip-warn">From chapter notes</span>
+              : <span className="chip">{it.source?.startsWith('nemotron') ? 'AI answer (Nemotron backup)' : 'AI answer (Gemini)'}</span>}
           </div>
           {it.follow_up && <p className="small"><strong>Check yourself:</strong> {it.follow_up}</p>}
         </div>

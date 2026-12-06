@@ -55,6 +55,11 @@ class Settings:
     # Model name is configurable because Google renames/upgrades models often —
     # if a model is retired we change one env var instead of the code.
     gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip())
+    # Tried in order when the main model says "quota used up (429)" or "model not found".
+    # WHY: on the free tier each model has its OWN daily limit, so flash-lite often still works
+    # when flash is exhausted.
+    gemini_fallback_models: tuple = field(default_factory=lambda: tuple(
+        m.strip() for m in os.getenv("GEMINI_FALLBACK_MODELS", "gemini-2.5-flash-lite,gemini-2.0-flash").split(",") if m.strip()))
 
     # --- Storage ------------------------------------------------------------
     # Firestore (Google Cloud) when enabled, otherwise JSON files on disk.
@@ -106,7 +111,10 @@ class Settings:
     )
     # Seconds to wait for the backup. Kept under Vercel's 60 s cap so a slow answer becomes a clean
     # fallback (offline pack / clear error) instead of a 504 "timed out" page.
-    nemotron_timeout: float = field(default_factory=lambda: float(os.getenv("NEMOTRON_TIMEOUT", "40")))
+    nemotron_timeout: float = field(default_factory=lambda: float(os.getenv("NEMOTRON_TIMEOUT", "22")))
+    # Small, fast Nemotron tried when the main (often huge) backup model is too slow.
+    nemotron_fast_model: str = field(
+        default_factory=lambda: os.getenv("NEMOTRON_FAST_MODEL", "nvidia/nvidia-nemotron-nano-9b-v2").strip())
 
     @property
     def gemini_configured(self) -> bool:

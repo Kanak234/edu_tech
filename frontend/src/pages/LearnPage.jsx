@@ -42,9 +42,9 @@ function AskBox({ topic, language }) {
       {err && <div className="alert alert-error">{err}</div>}
       {ans && (
         <div className="doubt-answer">
-          <p>{ans.answer}</p>
+          <p className="answer-text">{ans.answer}</p>
           {ans.follow_up && <p className="small"><strong>{t('learn.check')}</strong> {ans.follow_up}</p>}
-          <span className="chip">{ans.source === 'demo' ? 'From the chapter key points (AI off)' : ans.source?.startsWith('nemotron') ? 'AI answer (Nemotron backup)' : 'AI answer (Gemini)'}</span>
+          <span className="chip">{['demo', 'offline'].includes(ans.source) ? 'From chapter notes' : ans.source?.startsWith('nemotron') ? 'AI answer (Nemotron backup)' : 'AI answer (Gemini)'}</span>
         </div>
       )}
     </form>

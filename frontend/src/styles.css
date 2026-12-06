@@ -377,3 +377,4 @@ kbd { font-family: inherit; font-size: 0.75rem; padding: 0.05rem 0.4rem; border:
 .hero-simple .lead { margin-inline: auto; }
 .steps3 li > span { min-width: 0; }
 .lang-toggle { cursor: pointer; font-weight: 700; min-width: 44px; background: transparent; color: var(--text); border: 1px solid var(--line); }
+.answer-text { white-space: pre-line; font-size: 1.02rem; line-height: 1.6; }
