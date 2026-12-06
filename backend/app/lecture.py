@@ -127,6 +127,8 @@ def short_reason(err: Exception) -> str:
     'quota over' from 'bad key' from 'video blocked' without opening server logs."""
     msg = str(err)
     low = msg.lower()
+    if "not configured" in low:
+        return "Gemini key not set on the server"
     if "429" in msg or "resource_exhausted" in low or "quota" in low:
         return "Gemini free quota used up (429) - wait a minute or use another key"
     if "api key" in low or "api_key" in low or "permission_denied" in low or "403" in msg:
