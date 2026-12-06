@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
+import MicButton from '../components/MicButton.jsx'
 
 const CLASSES = [6, 7, 8, 9, 10, 11, 12]
 
@@ -33,6 +34,7 @@ function AskBox({ topic, language }) {
       <div className="doubt-form">
         <label className="sr-only" htmlFor={`ask-${topic.id}`}>Question about {topic.title}</label>
         <input id={`ask-${topic.id}`} value={q} maxLength={400} onChange={(e) => setQ(e.target.value)} placeholder={`Ask anything about ${topic.title}…`} />
+        <MicButton language={language} onText={(t) => setQ(t)} />
         <button className="btn btn-primary btn-small" disabled={loading || q.trim().length < 3}>{loading ? '…' : 'Ask'}</button>
       </div>
       {err && <div className="alert alert-error">{err}</div>}

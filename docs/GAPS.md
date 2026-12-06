@@ -1,6 +1,6 @@
-# Known gaps (honest list) — VIDYA v1.1
+# Known gaps (honest list) — VIDYA v1.2
 
-Status legend: **Fixed in v1.1** · **Open** (with the plan)
+Status legend: **Fixed in v1.1/v1.2** · **Open** (with the plan)
 
 | # | Gap | Risk on stage | Status |
 |---|---|---|---|
@@ -17,7 +17,14 @@ Status legend: **Fixed in v1.1** · **Open** (with the plan)
 | 11 | Progress lives only in one browser (no login/sync) | Low | **Open** — future: Firebase Auth |
 | 12 | Rate limit is in-memory per Cloud Run instance | Low | **Open** — fine for hackathon (max 3 instances) |
 | 13 | Quiz answer index is sent to the browser (visible in DevTools) | Low | **Open** — acceptable for self-study; server-side grading if used for marks |
-| 14 | Video jump reloads the YouTube iframe (brief flicker) | Low | **Open** — future: YouTube IFrame API |
+| 14 | Video jump reloads the YouTube iframe (brief flicker) | Low | **Fixed in v1.2** — IFrame API `seekTo` via postMessage, no reload |
 | 15 | "Recently analysed" list is shared by all users | Low | **Open** — no personal data in it; per-user later |
 | 16 | UI text is English only (content can be Hindi/Hinglish) | Low | **Open** — future: UI translation |
 | 17 | KP logo watermark file not added yet | Low | **Open** — drop `logo-mark.svg` in `frontend/public/` |
+| 18 | Nothing works without internet after the first visit | Medium | **Fixed in v1.2** — PWA: service worker pre-caches every page + topic list + lab catalogue; opened lessons stay offline (`frontend/public/sw.js`) |
+| 19 | Typing doubts is hard for young / Hindi-speaking students | Low | **Fixed in v1.2** — 🎤 voice input (Web Speech API, hi-IN / en-IN; hidden where the browser has no support) |
+| 20 | Old mistakes never come back after 2 weeks | Low | **Fixed in v1.2** — revision gaps now 1 → 3 → 7 → 14 → **21 days** (3-week retest) |
+| 21 | Per-question class heatmap for teachers | Low | **Open** — quiz answers stay on the student's phone (privacy, no login); needs login + consent first |
+| 22 | Background job + polling for long videos | Low | **Open** — Vercel functions are stateless (60 s cap); planned with Cloud Run + Firestore job doc |
+
+PDF export: already available — "Print / Save as PDF" on every lesson (browser print stylesheet).

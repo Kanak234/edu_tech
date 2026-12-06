@@ -5,8 +5,18 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
+// Writes dist/precache.json = every built JS/CSS file, so the offline service worker (public/sw.js)
+// can download ALL pages (including lazy-loaded ones like the 3D Lab) on the first visit.
+const precacheList = () => ({
+  name: 'vidya-precache-list',
+  generateBundle(_opts, bundle) {
+    const files = Object.keys(bundle).filter((f) => /\.(js|css)$/.test(f)).map((f) => `/${f}`)
+    this.emitFile({ type: 'asset', fileName: 'precache.json', source: JSON.stringify(files) })
+  },
+})
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), precacheList()],
   server: {
     port: 5173,
     proxy: {

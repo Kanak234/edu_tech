@@ -352,3 +352,5 @@ kbd { font-family: inherit; font-size: 0.75rem; padding: 0.05rem 0.4rem; border:
 .world-map .region.picked { stroke: #facc15; stroke-width: 1.4; fill-opacity: 1; }
 .map-loading { fill: #94a3b8; font-size: 20px; font-family: inherit; }
 @media (max-width: 1000px) { .map-layout { grid-template-columns: 1fr; } }
+.mic.listening { color: #f43f5e; border-color: #f43f5e; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: 0.5; } }

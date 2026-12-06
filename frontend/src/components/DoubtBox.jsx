@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { api } from '../api.js'
 import { fmtTime } from './VideoPlayer.jsx'
+import MicButton from './MicButton.jsx'
 
 export default function DoubtBox({ lesson, onSeek }) {
   const [q, setQ] = useState('')
@@ -35,6 +36,7 @@ export default function DoubtBox({ lesson, onSeek }) {
         <label htmlFor="doubt" className="sr-only">Your doubt about this lecture</label>
         <input id="doubt" value={q} maxLength={400} onChange={(e) => setQ(e.target.value)}
           placeholder="e.g. Why is the range maximum at 45°?" disabled={loading} />
+        <MicButton language={lesson.language || 'english'} onText={(t) => setQ(t)} />
         <button className="btn btn-primary" disabled={loading || q.trim().length < 3}>{loading ? '…' : 'Ask'}</button>
       </form>
       {error && <div className="alert alert-error">{error}</div>}

@@ -56,6 +56,8 @@ export default function LessonPage() {
   useEffect(() => {
     if (lesson) {
       try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(lesson)) } catch { /* ignore */ }
+      // Saved lessons: fetch once by id so the offline service worker caches it (opens without internet later).
+      if (lesson.source !== 'demo') fetch(`/api/lecture/${encodeURIComponent(lesson.id)}`).catch(() => {})
       return
     }
     api.getLecture(id).then(setLesson).catch((e) => setError(e.message))

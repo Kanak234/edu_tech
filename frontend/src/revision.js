@@ -1,10 +1,10 @@
 // revision.js — SPACED REPETITION ("Aaj revise karo") using the Leitner box method.
 // WHY: students forget ~half of a lecture within days. Every question answered WRONG or
-// by GUESS (tukka) goes into a deck and comes back after 1, 3, 7, then 14 days.
+// by GUESS (tukka) goes into a deck and comes back after 1, 3, 7, 14, then 21 days (3-week retest).
 // Right answer -> next box (longer gap). Wrong -> back to box 0 (tomorrow).
 // FLOW: QuizView.submit -> addToDeck() ; ProgressPage -> dueCards() -> RevisionQuiz -> review()
 const KEY = 'vidya.revision.v1'
-const GAPS_DAYS = [1, 3, 7, 14]
+const GAPS_DAYS = [1, 3, 7, 14, 21] // last box = 3-week retest before a card is 'mastered'
 const DAY = 24 * 60 * 60 * 1000
 
 function load() {

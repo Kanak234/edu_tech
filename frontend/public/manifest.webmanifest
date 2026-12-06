@@ -1,0 +1,13 @@
+{
+  "name": "VIDYA — Smart Education",
+  "short_name": "VIDYA",
+  "description": "YouTube lecture → notes, quiz, mind map & 3D lab. Class 6–12 topics, Time Map and NIDAN.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070b18",
+  "theme_color": "#0b1020",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

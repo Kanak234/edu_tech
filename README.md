@@ -57,6 +57,12 @@ Known gaps are listed honestly in [docs/GAPS.md](docs/GAPS.md).
 |---|---|
 | ![BST](docs/screenshots/lab_bst.png) | ![NIDAN](docs/screenshots/nidan.png) |
 
+### New in v1.2
+- **Works offline (PWA)** — install it on the phone; after one online visit every page, the topic list and the 3D labs open without internet.
+- **🎤 Voice doubts** — speak your question in Hindi or English.
+- **Smooth video jumps** — clicking a timestamp seeks the video instead of reloading it.
+- **3-week retest** — wrong/tukka answers come back after 1, 3, 7, 14 and 21 days.
+
 ## Why the simulations are reliable
 
 Gemini **does not write 3D code live**, because that could break on stage. We hand-built 14 tested templates. Gemini only **chooses** one and fills in parameter values, and the backend **clamps** every value to a safe range (`backend/app/simulations.py`).
