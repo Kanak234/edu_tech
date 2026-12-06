@@ -5,7 +5,9 @@ API ROUTES
   GET  /api/health            -> is the server up, is AI connected, which storage
   GET  /api/simulations       -> catalog of 3D simulation templates + slider ranges
   POST /api/lecture           -> YouTube link -> study pack   (lecture.py)
-  GET  /api/lecture/{id}      -> open a cached study pack
+  GET  /api/lecture/{id}      -> open a cached study pack (lecture or topic)
+  GET  /api/curriculum        -> Class 6–12 topic library
+  POST /api/topic             -> AI study pack for one syllabus topic
   GET  /api/lectures/recent   -> recently analysed videos
   POST /api/doubt             -> ask a doubt about an analysed lecture
   POST /api/nidan             -> worksheet photo -> diagnosis (nidan.py)
@@ -30,9 +32,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import lecture, nidan
+from . import curriculum, lecture, nidan
 from .config import settings
-from .schemas import DoubtRequest, LectureRequest
+from .schemas import DoubtRequest, LectureRequest, TopicRequest
 from .simulations import catalog_for_client
 from .storage import FirestoreStore, get_store
 
@@ -132,9 +134,24 @@ def ask_doubt(body: DoubtRequest, request: Request):
         raise HTTPException(exc.status, str(exc)) from exc
 
 
+@app.get("/api/curriculum")
+def get_curriculum():
+    # Class 6–12 topic library (science, maths, social science) with official study links
+    return curriculum.list_topics()
+
+
+@app.post("/api/topic")
+def topic_pack(body: TopicRequest, request: Request):
+    _check_rate(request)
+    try:
+        return curriculum.study_pack(body.topic_id, body.language, refresh=body.refresh)
+    except lecture.LectureError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
 @app.get("/api/lecture/{lesson_id}")
 def get_lecture(lesson_id: str):
-    lesson = lecture.get_lesson(lesson_id)
+    lesson = lecture.get_lesson(lesson_id) or curriculum.get_topic_pack(lesson_id)
     if not lesson:
         raise HTTPException(404, "Lesson not found.")
     return lesson

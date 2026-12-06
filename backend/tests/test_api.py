@@ -300,3 +300,51 @@ def test_nemotron_parses_think_tags_and_validates(monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=0: FakeResp(_json.dumps(reply).encode()))
     out = gemini._nemotron_json("q", DoubtAI, 0.2)
     assert out == {"answer": "A", "timestamp_sec": 5, "follow_up": "B"}
+
+
+# --- Class 6–12 topic library -------------------------------------------------
+def test_curriculum_lists_all_classes_and_links():
+    topics = client.get("/api/curriculum").json()
+    assert {t["cls"] for t in topics} == set(range(6, 13))
+    assert {"Science", "Maths", "Social Science", "Physics", "Chemistry", "Biology"} <= {t["subject"] for t in topics}
+    t = topics[0]
+    assert t["links"]["ncert_textbook"].startswith("https://ncert.nic.in")
+    assert len({x["id"] for x in topics}) == len(topics)  # unique ids
+
+
+def test_topic_pack_ai_then_cached_and_openable(fake_gemini):
+    topic = client.get("/api/curriculum").json()[0]
+    r = client.post("/api/topic", json={"topic_id": topic["id"]})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["source"] == "gemini-topic" and d["topic"]["cls"] == topic["cls"] and d["links"]
+    assert client.post("/api/topic", json={"topic_id": topic["id"]}).json()["cached"] is True
+    assert client.get(f"/api/lecture/{d['id']}").status_code == 200
+
+
+def test_topic_pack_offline_when_ai_fails(monkeypatch):
+    def down(parts, schema, temperature=0.3):
+        raise gemini.GeminiError("quota")
+
+    monkeypatch.setattr(gemini, "generate_json", down)
+    topic = next(t for t in client.get("/api/curriculum").json() if t["lab"] == "dna")
+    d = client.post("/api/topic", json={"topic_id": topic["id"], "refresh": True}).json()
+    assert d["source"] == "demo" and d["notes"] and d["simulation"]["template_id"] == "dna"
+
+
+def test_topic_unknown():
+    assert client.post("/api/topic", json={"topic_id": "nope"}).status_code == 404
+
+
+def test_ask_question_on_topic_uses_ai_with_topic_context(monkeypatch):
+    seen = []
+
+    def ai(parts, schema, temperature=0.3):
+        seen.append(parts)
+        return {"answer": "Because F = ma.", "timestamp_sec": -1, "follow_up": "What is inertia?"}
+
+    monkeypatch.setattr(gemini, "generate_json", ai)
+    topic = next(t for t in client.get("/api/curriculum").json() if t["title"] == "Force and Laws of Motion")
+    d = client.post("/api/doubt", json={"lesson_id": f"topic:{topic['id']}", "question": "Why do we fall forward when a bus stops?"}).json()
+    assert d["answer"] == "Because F = ma." and d["source"] == "gemini-notes"
+    assert "Class 9 Science" in seen[0][0] and "Newton" in seen[0][0]

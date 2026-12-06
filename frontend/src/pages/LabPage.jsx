@@ -1,6 +1,7 @@
 // LabPage.jsx — all 3D labs without needing a video (also our offline stage backup).
 // Subject tabs (Physics / Chemistry / Biology / …) filter the list; class levels 6–12 are shown on every lab.
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { getCatalog } from '../api.js'
 import SimLab from '../components/SimLab.jsx'
 
@@ -9,6 +10,8 @@ const FIRST = { Physics: 'projectile', Chemistry: 'molecule', Biology: 'cell', A
 export default function LabPage() {
   const [catalog, setCatalog] = useState(null)
   const [subject, setSubject] = useState('All')
+  const [params] = useSearchParams()
+  const simFromUrl = params.get('sim') // e.g. /lab?sim=dna from the Class 6–12 library
   useEffect(() => { getCatalog().then(setCatalog).catch(() => setCatalog({})) }, [])
   const subjects = catalog ? ['All', ...new Set(Object.values(catalog).map((s) => s.subject))] : ['All']
   const count = (sub) => (catalog ? Object.values(catalog).filter((s) => sub === 'All' || s.subject === sub).length : 0)
@@ -26,7 +29,7 @@ export default function LabPage() {
         ))}
       </div>
       {/* key = subject → remount so the lab opens on the first experiment of that subject */}
-      <SimLab key={subject} simulation={null} initialTemplate={FIRST[subject] || 'projectile'} standalone subject={subject} />
+      <SimLab key={subject} simulation={null} initialTemplate={subject === 'All' && simFromUrl ? simFromUrl : FIRST[subject] || 'projectile'} standalone subject={subject} />
     </div>
   )
 }

@@ -28,7 +28,7 @@ const SESSION_KEY = 'vidya.lastLesson'
 export function sourceLabel(source = '') {
   if (source === 'demo') return 'Sample data'
   const model = source.startsWith('nemotron') ? 'Nemotron (backup)' : 'Gemini'
-  const via = source.endsWith('transcript') ? 'captions' : source.endsWith('notes') ? 'notes' : source.endsWith('vision') ? 'photo' : 'video'
+  const via = source.endsWith('transcript') ? 'captions' : source.endsWith('notes') ? 'notes' : source.endsWith('vision') ? 'photo' : source.endsWith('topic') ? 'syllabus topic' : 'video'
   return `${model} · ${via}`
 }
 
@@ -101,7 +101,19 @@ export default function LessonPage() {
             <VideoPlayer ref={playerRef} videoId={lesson.video_id} title={lesson.title}
               initialStart={startAt} onSeeked={setLastSeek} />
           ) : (
-            <div className="video-placeholder card">🎬 Sample lesson — no video attached</div>
+            lesson.topic ? (
+              <div className="card topic-hero">
+                <p className="eyebrow">Class {lesson.topic.cls} · {lesson.topic.subject}</p>
+                <h3>{lesson.topic.title}</h3>
+                <div className="row">
+                  {lesson.links?.ncert_textbook && <a className="btn btn-ghost btn-small" href={lesson.links.ncert_textbook} target="_blank" rel="noopener noreferrer">📘 NCERT textbook ↗</a>}
+                  {lesson.links?.diksha && <a className="btn btn-ghost btn-small" href={lesson.links.diksha} target="_blank" rel="noopener noreferrer">DIKSHA ↗</a>}
+                  <Link className="btn btn-ghost btn-small" to="/learn">← All topics</Link>
+                </div>
+              </div>
+            ) : (
+              <div className="video-placeholder card">🎬 Sample lesson — no video attached</div>
+            )
           )}
           <ShareBar lesson={lesson} atSec={lastSeek} />
           <div className="card">

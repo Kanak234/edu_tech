@@ -47,6 +47,8 @@ export const api = {
     form.append('demo', demo ? 'true' : 'false')
     return request('/api/nidan', { method: 'POST', body: form })
   },
+  curriculum: () => request('/api/curriculum'),
+  topicPack: (topicId, language) => request('/api/topic', json({ topic_id: topicId, language })),
   askDoubt: (lessonId, question, language) =>
     request('/api/doubt', json({ lesson_id: lessonId, question, language })),
   // Teacher PIN (if the school set one) travels in a header, never in the URL.

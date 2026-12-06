@@ -25,6 +25,8 @@ Built for the **Google Elite Hackathon 2026 — Digital Campus on Google Cloud H
 | **Lecture Lens** | Students | Paste a YouTube link. **Gemini watches the video** and returns timestamped notes, a 6-question quiz, a mind map, key concepts and the best-fitting **3D simulation** with values from the lecture. |
 | **Smart quiz loop** | Students | A wrong answer shows **"▶ Rewatch at 12:34"**, which jumps the video to the exact second that concept is taught. |
 | **3D Lab** | Students (Class 6–12 + college) | 14 hand-built simulations with sliders and live formulas, grouped by subject. **Physics:** projectile, pendulum, spring–mass (SHM), waves, convex lens image formation, Ohm's-law circuit. **Chemistry:** Bohr atom, gas laws (kinetic theory), VSEPR molecule shapes. **Biology:** plant & animal cell, DNA double helix with unzipping. **Astronomy:** solar system (Kepler). **CS:** sorting, BST. |
+| **Class 6–12 library** | Students | 190 syllabus topics (CBSE/NCERT): Science, Maths, Social Science (History, Geography, Civics, Economics), Physics, Chemistry, Biology, CS. Every topic has an **AI study pack** (notes, quiz, mind map, 3D lab), an **Ask a question** box, and links to official NCERT books. Works offline from built-in key points. |
+| **Time Map** | Students | The world's borders from **3000 BCE to 2010** on one slider, with India-first notes for each era. Zoom to Asia, South Asia or Europe. Linked from history topics. |
 | **NIDAN** | Teachers | Photo of a child's worksheet (subtraction/addition/Hindi/English reading). Gemini Vision checks each answer, finds the **mistake pattern** (e.g. "subtracts the smaller digit from the larger instead of borrowing"), and gives 5 targeted practice questions, a classroom tip and a Hindi message for parents. |
 | **Teacher dashboard** | Teachers | Class **heatmap** (students × mistake types) that separates gaps the whole class shares from gaps only some children have. |
 | **My Progress** | Students | Quiz history and the concepts to revise, stored only in the student's browser. |
@@ -100,7 +102,7 @@ This enables the APIs, creates Firestore, grants Vertex AI access and deploys to
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q    # 28 tests: link parsing, clamping, caching, fallback, NIDAN, rate limit
+cd backend && python -m pytest -q    # 33 tests: link parsing, clamping, caching, fallback, NIDAN, rate limit
 ```
 
 ## Project structure
@@ -108,6 +110,7 @@ cd backend && python -m pytest -q    # 28 tests: link parsing, clamping, caching
 ```
 backend/app/
   main.py          routes, rate limit, security headers, serves React build
+  curriculum.py    Class 6–12 topic library + topic study packs
   lecture.py       YouTube → study pack (Gemini video → captions fallback → cache)
   nidan.py         worksheet photo → diagnosis + class heatmap
   gemini.py        the ONLY file that talks to Gemini (API key or Vertex AI)
@@ -133,6 +136,6 @@ docs/              PRD, TRD, UI brief, deploy guide, team plan, demo script
 
 ## Credits & licences
 
-Gemini (Google), three.js (MIT), React (MIT), FastAPI (MIT), youtube-transcript-api (MIT). Videos remain the property of their creators. VIDYA embeds them with YouTube's privacy-enhanced player and does not copy them.
+Gemini (Google), historical border data from [historical-basemaps](https://github.com/aourednik/historical-basemaps) by A. Ourednik (GPL-3.0, loaded at runtime), three.js (MIT), React (MIT), FastAPI (MIT), youtube-transcript-api (MIT). Videos remain the property of their creators. VIDYA embeds them with YouTube's privacy-enhanced player and does not copy them.
 
 **Team:** Rahul (captain), Kanak Prabhakar, Kaushal, Ankit.

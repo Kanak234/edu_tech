@@ -87,6 +87,12 @@ class LectureAI(BaseModel):
     simulation: SimulationAI
 
 
+class TopicRequest(BaseModel):
+    topic_id: str = Field(max_length=120)
+    language: Language = "english"
+    refresh: bool = False
+
+
 class DoubtRequest(BaseModel):
     lesson_id: str = Field(max_length=200)
     question: str = Field(min_length=3, max_length=400)

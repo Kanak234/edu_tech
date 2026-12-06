@@ -203,16 +203,38 @@ def _lesson_context(lesson: dict[str, Any]) -> str:
 
 
 def ask_doubt(lesson_id: str, question: str, language: str = "english") -> dict[str, Any]:
-    lesson = get_lesson(lesson_id) or demo_data.demo_lesson_by_id(lesson_id)
+    from . import curriculum  # lazy import (curriculum imports this module)
+
+    lesson = get_lesson(lesson_id) or curriculum.get_topic_pack(lesson_id) or demo_data.demo_lesson_by_id(lesson_id)
+    if not lesson and lesson_id.startswith("topic:"):
+        # "Ask a question" straight from the Class 6–12 library: the topic's key points are the context
+        t = curriculum.TOPIC_BY_ID.get(lesson_id[len("topic:"):])
+        lesson = {**curriculum._demo_pack(t), "source": "topic"} if t else None
+        if lesson:
+            prefix = f"(Class {t['cls']} {t['subject']}, NCERT level) "
+            question = prefix + question
+    if not lesson and lesson_id.startswith("topic-demo-"):
+        t = curriculum.TOPIC_BY_ID.get(lesson_id[len("topic-demo-"):])
+        lesson = {**curriculum._demo_pack(t), "source": "demo"} if t else None
     question = question.strip()
     if not lesson or lesson.get("source") == "demo" or settings.force_demo or not settings.ai_configured:
         # Demo / offline: answer from the study pack's own key concepts — clearly labelled.
-        q_words = set(re.findall(r"[a-z0-9]+", question.lower()))
-        hint = next((c for c in (lesson or {}).get("key_concepts", [])
-                     if q_words & set(re.findall(r"[a-z0-9]+", str(c.get("term", "")).lower()))), None)
-        answer = (f"{hint['term']}: {hint['explanation']}" if hint else
-                  "Sample mode: the AI is not connected, so live doubt answers are unavailable. "
-                  "Check the Notes and Concepts tabs for this topic.")
+        # Offline: pick the key concept that shares the most words with the question.
+        stop = {"the", "a", "an", "is", "are", "what", "why", "how", "of", "in", "to", "do", "does", "and", "when"}
+        q_words = set(re.findall(r"[a-z0-9]+", question.lower())) - stop
+        best, best_score = None, 0
+        for c in (lesson or {}).get("key_concepts", []):
+            text = f"{c.get('term', '')} {c.get('explanation', '')}".lower()
+            score = len(q_words & set(re.findall(r"[a-z0-9]+", text)))
+            if score > best_score:
+                best, best_score = c, score
+        if best:
+            answer = f"Sample mode (AI off) — closest point from the syllabus: {best['explanation']}"
+            if not best["term"].startswith("Key idea"):
+                answer = f"{best['term']}: {best['explanation']}"
+        else:
+            answer = ("Sample mode: the AI is not connected, so live doubt answers are unavailable. "
+                      "Check the Notes and Concepts tabs for this topic.")
         return {"answer": answer, "timestamp_sec": -1, "follow_up": "", "source": "demo"}
 
     prompt = (f"A student watching this lecture asks: \"{question}\"\n"

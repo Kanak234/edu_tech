@@ -22,6 +22,8 @@ export function Privacy() {
         <li><strong>Google Gemini / Google Cloud</strong> — AI analysis and hosting (Cloud Run, Firestore).</li>
         <li><strong>YouTube</strong> — videos are embedded with privacy-enhanced mode (youtube-nocookie.com); YouTube’s own policy applies when you play a video.</li>
         <li><strong>Google Fonts</strong> — font files are loaded from Google’s servers.</li>
+        <li><strong>GitHub</strong> — the Time Map loads open historical border data (historical-basemaps, GPL-3.0) from raw.githubusercontent.com.</li>
+        <li><strong>NCERT / DIKSHA</strong> — topic cards link to the official free textbooks; we do not copy their content.</li>
       </ul>
       <h2>Your rights</h2>
       <p>Under India’s Digital Personal Data Protection Act 2023 you can ask us to correct or erase your data. Clear your browser data to remove quiz progress; ask the teacher to delete a NIDAN report.</p>

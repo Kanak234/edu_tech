@@ -1,0 +1,130 @@
+// LearnPage.jsx — "Class 6–12": the whole CBSE/NCERT syllabus as a topic library.
+// Pick Class → Subject → Topic, then:
+//   📘 Study pack  — AI notes + quiz + mind map + 3D lab for that topic (works offline with key points)
+//   🙋 Ask        — type any question about the topic, get an answer (POST /api/doubt, "topic:<id>")
+//   🧪 3D Lab / 🗺️ Time map — jump straight to the matching simulation or historical world map
+// FLOW: GET /api/curriculum once → filter in the browser (fast on slow internet).
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { api } from '../api.js'
+
+const CLASSES = [6, 7, 8, 9, 10, 11, 12]
+
+function AskBox({ topic, language }) {
+  const [q, setQ] = useState('')
+  const [ans, setAns] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [err, setErr] = useState('')
+  const ask = async (e) => {
+    e.preventDefault()
+    if (q.trim().length < 3) return
+    setLoading(true)
+    setErr('')
+    try {
+      setAns(await api.askDoubt(`topic:${topic.id}`, q.trim(), language))
+    } catch (x) {
+      setErr(x.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+  return (
+    <form className="ask-inline" onSubmit={ask}>
+      <div className="doubt-form">
+        <label className="sr-only" htmlFor={`ask-${topic.id}`}>Question about {topic.title}</label>
+        <input id={`ask-${topic.id}`} value={q} maxLength={400} onChange={(e) => setQ(e.target.value)} placeholder={`Ask anything about ${topic.title}…`} />
+        <button className="btn btn-primary btn-small" disabled={loading || q.trim().length < 3}>{loading ? '…' : 'Ask'}</button>
+      </div>
+      {err && <div className="alert alert-error">{err}</div>}
+      {ans && (
+        <div className="doubt-answer">
+          <p>{ans.answer}</p>
+          {ans.follow_up && <p className="small"><strong>Check yourself:</strong> {ans.follow_up}</p>}
+          <span className="chip">{ans.source === 'demo' ? 'Sample mode (AI off)' : ans.source?.startsWith('nemotron') ? 'Answered by Nemotron (backup)' : 'Answered by Gemini'}</span>
+        </div>
+      )}
+    </form>
+  )
+}
+
+export default function LearnPage() {
+  const navigate = useNavigate()
+  const [topics, setTopics] = useState(null)
+  const [error, setError] = useState('')
+  const [cls, setCls] = useState(() => Number(sessionStorage.getItem('vidya.class')) || 9)
+  const [subject, setSubject] = useState('All')
+  const [query, setQuery] = useState('')
+  const [language, setLanguage] = useState('english')
+  const [open, setOpen] = useState(null) // topic id whose Ask box is open
+  const [loadingId, setLoadingId] = useState(null)
+
+  useEffect(() => { api.curriculum().then(setTopics).catch((e) => setError(e.message)) }, [])
+  useEffect(() => { try { sessionStorage.setItem('vidya.class', String(cls)) } catch { /* ignore */ } }, [cls])
+
+  const subjects = useMemo(() => ['All', ...new Set((topics || []).filter((t) => t.cls === cls).map((t) => t.subject))], [topics, cls])
+  const list = useMemo(() => (topics || []).filter((t) =>
+    t.cls === cls && (subject === 'All' || t.subject === subject) &&
+    (!query || (t.title + ' ' + t.points.join(' ')).toLowerCase().includes(query.toLowerCase()))), [topics, cls, subject, query])
+
+  const openPack = async (t) => {
+    setLoadingId(t.id)
+    setError('')
+    try {
+      const lesson = await api.topicPack(t.id, language)
+      navigate(`/lesson/${encodeURIComponent(lesson.id)}`, { state: { lesson } })
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setLoadingId(null)
+    }
+  }
+
+  return (
+    <div className="page">
+      <p className="eyebrow">Class 6–12 · CBSE / NCERT syllabus</p>
+      <h1>Pick your class, pick a topic</h1>
+      <p className="lead">Science, Maths and Social Science. Every topic has an AI study pack, a question box and — where it helps — a 3D lab or a historical world map.</p>
+
+      <div className="class-chips" role="tablist" aria-label="Class">
+        {CLASSES.map((c) => (
+          <button key={c} role="tab" aria-selected={cls === c} className={`class-chip ${cls === c ? 'active' : ''}`} onClick={() => { setCls(c); setSubject('All') }}>
+            Class {c}
+          </button>
+        ))}
+      </div>
+      <div className="row learn-filters">
+        <div className="seg">
+          {subjects.map((s) => <button key={s} className={subject === s ? 'active' : ''} onClick={() => setSubject(s)}>{s}</button>)}
+        </div>
+        <input className="learn-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search topics…" aria-label="Search topics" />
+        <select value={language} onChange={(e) => setLanguage(e.target.value)} aria-label="Language">
+          <option value="english">English</option><option value="hinglish">Hinglish</option><option value="hindi">हिन्दी</option>
+        </select>
+      </div>
+
+      {error && <div className="alert alert-error">{error}</div>}
+      {!topics && !error && <div className="loading-page"><div className="spinner" /> Loading syllabus…</div>}
+
+      <div className="topic-grid">
+        {list.map((t) => (
+          <article key={t.id} className="card topic">
+            <p className="eyebrow">{t.subject}</p>
+            <h3>{t.title}</h3>
+            <ul className="small muted">{t.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
+            <div className="row">
+              <button className="btn btn-primary btn-small" onClick={() => openPack(t)} disabled={loadingId === t.id}>
+                {loadingId === t.id ? 'Preparing…' : '📘 Study pack'}
+              </button>
+              <button className="btn btn-ghost btn-small" onClick={() => setOpen(open === t.id ? null : t.id)}>🙋 Ask a question</button>
+              {t.lab && <Link className="btn btn-ghost btn-small" to={`/lab?sim=${t.lab}`}>🧪 3D Lab</Link>}
+              {t.year && <Link className="btn btn-ghost btn-small" to={`/map?year=${t.year}`}>🗺️ Time map</Link>}
+              <a className="btn btn-ghost btn-small" href={t.links.ncert_textbook} target="_blank" rel="noopener noreferrer">NCERT book ↗</a>
+            </div>
+            {open === t.id && <AskBox topic={t} language={language} />}
+          </article>
+        ))}
+      </div>
+      {topics && list.length === 0 && <p className="muted">No topics match your search.</p>}
+    </div>
+  )
+}

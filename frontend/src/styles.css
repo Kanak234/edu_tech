@@ -323,3 +323,32 @@ kbd { font-family: inherit; font-size: 0.75rem; padding: 0.05rem 0.4rem; border:
 @media (prefers-reduced-motion: reduce) { .fc-face { transition: none; } }
 .subject-tabs { margin-bottom: 0; }
 .simlab-top .chips { margin: 0.3rem 0; }
+
+/* ---------- Class 6–12 library ---------- */
+.class-chips { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.class-chip { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px; padding: 0.5rem 1rem; font: inherit; font-weight: 700; cursor: pointer; min-height: 42px; }
+.class-chip.active { background: var(--grad); color: #060914; border-color: transparent; }
+.learn-filters { gap: 0.6rem; }
+.learn-filters .seg { flex-wrap: wrap; }
+.learn-search { max-width: 260px; }
+.learn-filters select { width: auto; }
+.topic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.9rem; }
+.topic h3 { margin-bottom: 0.3rem; }
+.topic ul { padding-left: 1.1rem; margin: 0 0 0.7rem; }
+.ask-inline { margin-top: 0.7rem; }
+.topic-hero { aspect-ratio: auto; }
+/* ---------- Time Map ---------- */
+.timeline input[type='range'] { padding: 0; min-height: 28px; border: none; background: none; accent-color: var(--accent); box-shadow: none; }
+.era-ticks { display: flex; gap: 0.3rem; flex-wrap: wrap; margin-top: 0.4rem; }
+.era-ticks button { background: var(--bg-2); border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 0.25rem 0.6rem; font: inherit; font-size: 0.78rem; cursor: pointer; }
+.era-ticks button.active { background: var(--card-2); color: var(--text); border-color: var(--accent); }
+.map-layout { display: grid; grid-template-columns: 1fr 300px; gap: 1rem; align-items: start; }
+.map-layout > * { min-width: 0; }
+.world-map { width: 100%; height: auto; display: block; border-radius: 12px; margin: 0.6rem 0; touch-action: manipulation; }
+.world-map .ocean { fill: #0b2440; }
+.world-map .graticule { stroke: #1d3a5f; stroke-width: 0.5; fill: none; }
+.world-map .region { stroke: #0b1020; stroke-width: 0.35; cursor: pointer; fill-opacity: 0.85; }
+.world-map .region:hover { fill-opacity: 1; stroke: #fff; stroke-width: 0.8; }
+.world-map .region.picked { stroke: #facc15; stroke-width: 1.4; fill-opacity: 1; }
+.map-loading { fill: #94a3b8; font-size: 20px; font-family: inherit; }
+@media (max-width: 1000px) { .map-layout { grid-template-columns: 1fr; } }

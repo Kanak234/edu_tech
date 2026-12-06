@@ -37,6 +37,9 @@ VIDYA turns passive YouTube learning into active learning, and gives teachers an
 | F16 | Teacher PIN | `TEACHER_PIN` env | Dashboard and delete need the PIN (constant-time check). Without the env var the dashboard stays open. |
 | F17 | Keyboard quiz | 1–4 / G / Enter | Works without the mouse. |
 
+| F18 | Class 6–12 library | GET `/api/curriculum`, POST `/api/topic` | Class and subject filters plus search. The study pack is AI-generated and cached. If the AI fails, an offline pack is built from key points. "Ask a question" uses `/api/doubt` with `topic:<id>`. |
+| F19 | Time Map | `/map?year=` | 18 eras from 3000 BCE to 2010 with an era note. Clicking a region shows its name and ruler. Borders are marked approximate and the data source is attributed. |
+
 ## 6. Edge cases
 Private/age-restricted/very long video, or no captions → a clear error plus a "Try the sample lesson" link. Gemini returns malformed questions → dropped. Unknown simulation → "explore the lab" message. Unreadable photo → empty items and the reason given. Spam → 12 AI requests/min per IP (429). Network down → friendly fetch error. WebGL unsupported → fallback message.
 

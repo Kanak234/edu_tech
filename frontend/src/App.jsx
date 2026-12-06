@@ -15,6 +15,8 @@ const NidanPage = lazy(() => import('./pages/NidanPage.jsx'))
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
 const ProgressPage = lazy(() => import('./pages/ProgressPage.jsx'))
 const LabPage = lazy(() => import('./pages/LabPage.jsx'))
+const LearnPage = lazy(() => import('./pages/LearnPage.jsx'))
+const MapPage = lazy(() => import('./pages/MapPage.jsx'))
 
 function StatusBadge() {
   // Shows judges/users whether real Gemini is connected or the app is in demo mode.
@@ -75,7 +77,9 @@ export default function App() {
         </Link>
         <nav className="nav" aria-label="Main">
           <NavLink to="/" end>Lecture Lens</NavLink>
+          <NavLink to="/learn">Class 6–12</NavLink>
           <NavLink to="/lab">3D Lab</NavLink>
+          <NavLink to="/map">Time Map</NavLink>
           <NavLink to="/nidan">NIDAN</NavLink>
           <NavLink to="/dashboard">Teacher</NavLink>
           <NavLink to="/progress">My Progress</NavLink>
@@ -90,6 +94,8 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/lesson/:id" element={<LessonPage />} />
             <Route path="/lab" element={<LabPage />} />
+            <Route path="/learn" element={<LearnPage />} />
+            <Route path="/map" element={<MapPage />} />
             <Route path="/nidan" element={<NidanPage />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/progress" element={<ProgressPage />} />
