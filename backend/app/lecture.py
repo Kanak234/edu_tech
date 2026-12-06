@@ -133,8 +133,12 @@ def short_reason(err: Exception) -> str:
         return "this Gemini model was retired by Google - set GEMINI_MODEL=gemini-3.8-flash"
     if "429" in msg or "resource_exhausted" in low or "quota" in low:
         return "Gemini free quota used up (429) - wait a minute or use another key"
-    if "api key" in low or "api_key" in low or "permission_denied" in low or "403" in msg:
+    if "api key not valid" in low or "api_key_invalid" in low or "invalid api key" in low:
         return "Gemini API key rejected - check GEMINI_API_KEY on Vercel"
+    if "permission_denied" in low or "403" in msg:
+        # 403 on a video usually means YouTube/Gemini may not open THAT video (private/blocked),
+        # not a bad key — the same key still answers doubts.
+        return "Gemini was not allowed to open this video (403) - private, members-only or blocked"
     if "not found" in low and "model" in low:
         return "Gemini model name not available for this key"
     return msg[:160]
