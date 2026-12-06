@@ -29,6 +29,20 @@ Built for the **Google Elite Hackathon 2026 — Digital Campus on Google Cloud H
 | **Teacher dashboard** | Teachers | Class **heatmap** (students × mistake types) that separates gaps the whole class shares from gaps only some children have. |
 | **My Progress** | Students | Quiz history and the concepts to revise, stored only in the student's browser. |
 
+### Small features that make a big difference (v1.1)
+| Feature | Why it matters |
+|---|---|
+| 🎲 **Tukka detector** | Students mark each answer Pakka (sure) or Tukka (guess). A lucky guess is **not** counted as learnt. |
+| 🔁 **Aaj revise karo** | Wrong and tukka questions come back after 1 → 3 → 7 → 14 days (spaced repetition). |
+| 🙋 **Doubt poochho** | Ask about the lecture and get an answer plus **"▶ Explained at 12:34"**, instead of re-watching 40 minutes. |
+| 🃏 **Flashcards** | Key concepts as flip cards for active recall. |
+| 🔗 **Share at the exact second** | Link opens the video at that moment. One-tap WhatsApp share for study groups. |
+| 📶 **Low-data mode** | Videos load on tap, no thumbnails, lighter 3D. Made for mobile data and cheap phones. |
+| 🔒 **Teacher PIN** | Children's NIDAN reports are protected (`TEACHER_PIN`). |
+| ⌨️ **Keyboard quiz** | `1–4`, `G` (tukka), `Enter`. |
+
+Known gaps are listed honestly in [docs/GAPS.md](docs/GAPS.md).
+
 | Mind map | Quiz loop |
 |---|---|
 | ![Mind map](docs/screenshots/mindmap.png) | ![Quiz](docs/screenshots/quiz.png) |
@@ -85,7 +99,7 @@ This enables the APIs, creates Firestore, grants Vertex AI access and deploys to
 ## Tests
 
 ```bash
-cd backend && python -m pytest -q    # 22 tests: link parsing, clamping, caching, fallback, NIDAN, rate limit
+cd backend && python -m pytest -q    # 26 tests: link parsing, clamping, caching, fallback, NIDAN, rate limit
 ```
 
 ## Project structure

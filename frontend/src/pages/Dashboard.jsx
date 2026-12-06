@@ -11,14 +11,29 @@ export default function Dashboard() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [open, setOpen] = useState(null)
+  // Teacher PIN (only if the server sets TEACHER_PIN). Kept for this browser tab only.
+  const [pin, setPin] = useState(() => { try { return sessionStorage.getItem('vidya.pin') || '' } catch { return '' } })
+  const [needPin, setNeedPin] = useState(false)
+  const [pinInput, setPinInput] = useState('')
 
-  const load = () => api.nidanReports().then(setData).catch((e) => setError(e.message))
-  useEffect(() => { load() }, [])
+  const load = (p = pin) =>
+    api.nidanReports(p).then((d) => { setData(d); setNeedPin(false); setError('') }).catch((e) => {
+      if (/PIN/i.test(e.message)) setNeedPin(true)
+      else setError(e.message)
+    })
+  useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const unlock = (e) => {
+    e.preventDefault()
+    try { sessionStorage.setItem('vidya.pin', pinInput) } catch { /* ignore */ }
+    setPin(pinInput)
+    load(pinInput)
+  }
 
   const remove = async (id) => {
     if (!window.confirm('Delete this report?')) return
     try {
-      await api.deleteReport(id)
+      await api.deleteReport(id, pin)
       setOpen(null)
       load()
     } catch (e) {
@@ -26,6 +41,19 @@ export default function Dashboard() {
     }
   }
 
+  if (needPin) {
+    return (
+      <form className="card center-card" onSubmit={unlock}>
+        <h2>🔒 Teacher PIN</h2>
+        <p className="muted">Class reports contain children's results, so they are protected.</p>
+        <label htmlFor="pin" className="sr-only">Teacher PIN</label>
+        <input id="pin" type="password" inputMode="numeric" autoComplete="off" value={pinInput}
+          onChange={(e) => setPinInput(e.target.value)} placeholder="Enter PIN" />
+        {pin && <p className="small" style={{ color: '#fda4af' }}>Wrong PIN, try again.</p>}
+        <button className="btn btn-primary" disabled={!pinInput}>Open dashboard</button>
+      </form>
+    )
+  }
   if (error) return <div className="alert alert-error">{error}</div>
   if (!data) return <div className="loading-page"><div className="spinner" /> Loading class data…</div>
 

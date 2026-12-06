@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
+import { isLowData } from '../settings.js'
 
 const STEPS = [
   'Opening the video…',
@@ -124,7 +125,7 @@ export default function Home() {
           <div className="card-grid">
             {recent.map((r) => (
               <Link key={r.id} to={`/lesson/${encodeURIComponent(r.id)}`} className="card recent-card">
-                {r.video_id && (
+                {r.video_id && !isLowData() && (
                   <img src={`https://i.ytimg.com/vi/${r.video_id}/mqdefault.jpg`} alt={`Thumbnail: ${r.title}`} loading="lazy" />
                 )}
                 <div>

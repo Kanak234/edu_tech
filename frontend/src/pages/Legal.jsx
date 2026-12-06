@@ -9,7 +9,8 @@ export function Privacy() {
       <ul>
         <li><strong>YouTube links</strong> you paste, and the study pack generated from them (title, notes, quiz). Study packs are cached on our server so the same video opens instantly next time. They contain no personal data.</li>
         <li><strong>Worksheet photos (NIDAN)</strong> are sent to Google Gemini for analysis and are <strong>not stored</strong> by us. The resulting report (answers, mistake types, the first name / roll number you typed, class) is stored so the teacher dashboard can show it. Teachers can delete any report.</li>
-        <li><strong>Quiz progress</strong> is stored only in your browser (localStorage). It never leaves your device.</li>
+        <li><strong>Doubts</strong> you type are sent to Google Gemini to get an answer and are not stored by us.</li>
+        <li><strong>Quiz progress, revision cards and settings</strong> (low-data mode) are stored only in your browser (localStorage). They never leave your device.</li>
       </ul>
       <h2>What we do not do</h2>
       <ul>

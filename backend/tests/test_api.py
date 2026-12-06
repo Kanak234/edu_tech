@@ -209,3 +209,44 @@ def test_rate_limit(monkeypatch, fake_gemini):
 def test_prompt_mentions_templates_and_language():
     p = lecture.build_prompt("hinglish")
     assert "projectile" in p and "bst" in p and "Hinglish" in p
+
+
+# --- Doubt poochho ------------------------------------------------------------
+def test_doubt_uses_video_then_notes_fallback(monkeypatch, fake_gemini):
+    lesson = client.post("/api/lecture", json={"url": "https://youtu.be/fffffffffff", "refresh": True}).json()
+    calls = []
+
+    def doubt_ai(parts, schema, temperature=0.3):
+        calls.append(len(parts))
+        if len(parts) == 2:
+            raise gemini.GeminiError("video unavailable")
+        return {"answer": "Inertia means...", "timestamp_sec": 30, "follow_up": "What is mass?"}
+
+    monkeypatch.setattr(gemini, "generate_json", doubt_ai)
+    r = client.post("/api/doubt", json={"lesson_id": lesson["id"], "question": "What is inertia?"})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["source"] == "gemini-notes" and d["timestamp_sec"] == 30 and calls == [2, 1]
+
+
+def test_doubt_demo_lesson_answers_from_concepts():
+    r = client.post("/api/doubt", json={"lesson_id": "demo-projectile-x", "question": "what is range?"})
+    assert r.status_code == 200 and r.json()["source"] == "demo"
+    assert r.json()["answer"].startswith("Range")
+
+
+def test_doubt_validates_question():
+    assert client.post("/api/doubt", json={"lesson_id": "x", "question": "a"}).status_code == 422
+
+
+# --- Teacher PIN --------------------------------------------------------------
+def test_teacher_pin_protects_reports():
+    object.__setattr__(settings, "teacher_pin", "4321")
+    try:
+        assert client.get("/api/nidan/reports").status_code == 401
+        assert client.get("/api/nidan/reports", headers={"X-Teacher-Pin": "0000"}).status_code == 401
+        assert client.get("/api/nidan/reports", headers={"X-Teacher-Pin": "4321"}).status_code == 200
+        assert client.delete("/api/nidan/reports/abc").status_code == 401
+        assert client.get("/api/health").json()["teacher_pin_required"] is True
+    finally:
+        object.__setattr__(settings, "teacher_pin", "")

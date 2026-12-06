@@ -296,3 +296,28 @@ thead th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transf
 /* Grid children may shrink below their content width (otherwise the scrollable tab bar
    forces the whole page wider than a phone screen). */
 .lesson-grid > *, .simlab-grid > *, .nidan-grid > *, .report-grid > * { min-width: 0; }
+
+/* ---------- small-but-sharp features (v1.1) ---------- */
+kbd { font-family: inherit; font-size: 0.75rem; padding: 0.05rem 0.4rem; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: var(--bg-2); }
+.confidence { display: inline-flex; gap: 0.3rem; margin-top: 0.6rem; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.confidence button { background: none; border: none; color: var(--muted); font: inherit; font-size: 0.85rem; font-weight: 600; padding: 0.3rem 0.8rem; border-radius: 8px; cursor: pointer; }
+.confidence button.active { background: var(--card-2); color: var(--text); }
+.confidence button.active.tukka { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+.flashcards { display: flex; flex-direction: column; gap: 0.8rem; align-items: stretch; }
+.flashcard { position: relative; height: 240px; perspective: 1000px; background: none; border: none; padding: 0; cursor: pointer; font: inherit; color: var(--text); }
+.fc-face { position: absolute; inset: 0; display: grid; place-items: center; padding: 1.5rem; text-align: center; border-radius: var(--radius); border: 1px solid var(--line); backface-visibility: hidden; transition: transform 0.45s ease; box-shadow: var(--shadow); }
+.fc-front { background: linear-gradient(135deg, #1b2550, #111a33); font-size: 1.6rem; font-weight: 800; }
+.fc-back { background: linear-gradient(135deg, #0f2f3a, #111a33); transform: rotateY(180deg); font-size: 1.05rem; color: #dbe2f5; }
+.flashcard.flipped .fc-front { transform: rotateY(180deg); }
+.flashcard.flipped .fc-back { transform: rotateY(360deg); }
+.doubt-form { display: flex; gap: 0.5rem; }
+.doubt-answer { border-top: 1px dashed var(--line); margin-top: 0.8rem; padding-top: 0.8rem; }
+.doubt-answer p { margin: 0.3rem 0; }
+.share-bar { margin-top: -0.4rem; }
+.video-lazy { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; width: 100%; color: var(--text); font: inherit; cursor: pointer; background: radial-gradient(circle, #1b2550, #070b18); }
+.video-lazy span { font-size: 1.3rem; font-weight: 800; }
+.video-lazy small { color: var(--muted); }
+.badge.lowdata { cursor: pointer; background: transparent; font: inherit; font-size: 0.78rem; }
+.revise-today .revision { margin-top: 1rem; }
+.revision .options button { text-align: left; font: inherit; }
+@media (prefers-reduced-motion: reduce) { .fc-face { transition: none; } }

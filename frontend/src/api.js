@@ -47,8 +47,12 @@ export const api = {
     form.append('demo', demo ? 'true' : 'false')
     return request('/api/nidan', { method: 'POST', body: form })
   },
-  nidanReports: () => request('/api/nidan/reports'),
-  deleteReport: (id) => request(`/api/nidan/reports/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  askDoubt: (lessonId, question, language) =>
+    request('/api/doubt', json({ lesson_id: lessonId, question, language })),
+  // Teacher PIN (if the school set one) travels in a header, never in the URL.
+  nidanReports: (pin) => request('/api/nidan/reports', { headers: pin ? { 'X-Teacher-Pin': pin } : {} }),
+  deleteReport: (id, pin) =>
+    request(`/api/nidan/reports/${encodeURIComponent(id)}`, { method: 'DELETE', headers: pin ? { 'X-Teacher-Pin': pin } : {} }),
 }
 
 // Simulation catalog rarely changes -> fetch once and share between components.

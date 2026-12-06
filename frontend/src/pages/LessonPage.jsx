@@ -3,20 +3,23 @@
 // FLOW: lesson comes from router state (just analysed) or GET /api/lecture/:id (opened later).
 // Clicking any timestamp calls player.seek() so the video jumps to that second.
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api.js'
 import VideoPlayer from '../components/VideoPlayer.jsx'
 import NotesView from '../components/NotesView.jsx'
 import QuizView from '../components/QuizView.jsx'
 import MindMap from '../components/MindMap.jsx'
 import SimLab from '../components/SimLab.jsx'
+import Flashcards from '../components/Flashcards.jsx'
+import DoubtBox from '../components/DoubtBox.jsx'
+import ShareBar from '../components/ShareBar.jsx'
 
 const TABS = [
   ['notes', '📝 Notes'],
   ['quiz', '🎯 Quiz'],
   ['mindmap', '🧠 Mind map'],
   ['lab', '🧪 3D Lab'],
-  ['concepts', '🔑 Concepts'],
+  ['concepts', '🃏 Flashcards'],
 ]
 
 const SESSION_KEY = 'vidya.lastLesson'
@@ -37,6 +40,10 @@ export default function LessonPage() {
   const [error, setError] = useState('')
   const [tab, setTab] = useState('notes')
   const playerRef = useRef(null)
+  // ?t=123 in a shared link opens the video at that second (see ShareBar.jsx).
+  const [params] = useSearchParams()
+  const startAt = Math.max(0, parseInt(params.get('t') || '0', 10) || 0)
+  const [lastSeek, setLastSeek] = useState(startAt)
 
   useEffect(() => {
     if (lesson) {
@@ -83,14 +90,17 @@ export default function LessonPage() {
       <div className="lesson-grid">
         <aside className="lesson-side">
           {hasVideo ? (
-            <VideoPlayer ref={playerRef} videoId={lesson.video_id} title={lesson.title} />
+            <VideoPlayer ref={playerRef} videoId={lesson.video_id} title={lesson.title}
+              initialStart={startAt} onSeeked={setLastSeek} />
           ) : (
             <div className="video-placeholder card">🎬 Sample lesson — no video attached</div>
           )}
+          <ShareBar lesson={lesson} atSec={lastSeek} />
           <div className="card">
             <h3>Summary</h3>
             <p>{lesson.summary}</p>
           </div>
+          <DoubtBox lesson={lesson} onSeek={hasVideo ? seek : null} />
         </aside>
 
         <section className="lesson-main">
@@ -112,16 +122,7 @@ export default function LessonPage() {
             {tab === 'quiz' && <QuizView lesson={lesson} onSeek={hasVideo ? seek : null} />}
             {tab === 'mindmap' && <MindMap root={lesson.mindmap_root} branches={lesson.mindmap} />}
             {tab === 'lab' && <SimLab simulation={lesson.simulation} />}
-            {tab === 'concepts' && (
-              <dl className="concepts">
-                {lesson.key_concepts.map((c) => (
-                  <div key={c.term} className="card concept">
-                    <dt>{c.term}</dt>
-                    <dd>{c.explanation}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
+            {tab === 'concepts' && <Flashcards key={lesson.id} concepts={lesson.key_concepts} />}
           </div>
         </section>
       </div>

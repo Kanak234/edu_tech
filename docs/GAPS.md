@@ -1,0 +1,23 @@
+# Known gaps (honest list) — VIDYA v1.1
+
+Status legend: **Fixed in v1.1** · **Open** (with the plan)
+
+| # | Gap | Risk on stage | Status |
+|---|---|---|---|
+| 1 | Real Gemini + YouTube path never run end-to-end yet (tested only with mocks + demo mode) | High | **Open** — run 5 real lectures on the deployed URL before 9 Dec; note time + failures |
+| 2 | First analysis takes ~20–60 s in one blocking request | Medium | **Open** — pre-cache demo videos; rotating progress text already shown |
+| 3 | Very long / private / age-restricted videos fail | Medium | **Open** — clear error + "try sample"; pick demo videos < 30 min |
+| 4 | Captions fallback may be blocked by YouTube on Cloud Run IPs | Medium | **Open** — video path is primary; doubts fall back to the study-pack notes |
+| 5 | Teacher dashboard was open to anyone with the URL (children's data) | High (privacy) | **Fixed in v1.1** — `TEACHER_PIN` |
+| 6 | Quiz rewarded lucky guesses | Medium | **Fixed in v1.1** — Pakka/Tukka detector |
+| 7 | Students forget after one quiz | Medium | **Fixed in v1.1** — spaced repetition ("Aaj revise karo") |
+| 8 | A doubt meant re-watching the whole video | Medium | **Fixed in v1.1** — "Doubt poochho" with timestamp |
+| 9 | Heavy on mobile data / cheap phones | Medium | **Fixed in v1.1** — Low-data mode |
+| 10 | No easy way to share a confusing moment with friends | Low | **Fixed in v1.1** — link at exact second + WhatsApp share |
+| 11 | Progress lives only in one browser (no login/sync) | Low | **Open** — future: Firebase Auth |
+| 12 | Rate limit is in-memory per Cloud Run instance | Low | **Open** — fine for hackathon (max 3 instances) |
+| 13 | Quiz answer index is sent to the browser (visible in DevTools) | Low | **Open** — acceptable for self-study; server-side grading if used for marks |
+| 14 | Video jump reloads the YouTube iframe (brief flicker) | Low | **Open** — future: YouTube IFrame API |
+| 15 | "Recently analysed" list is shared by all users | Low | **Open** — no personal data in it; per-user later |
+| 16 | UI text is English only (content can be Hindi/Hinglish) | Low | **Open** — future: UI translation |
+| 17 | KP logo watermark file not added yet | Low | **Open** — drop `logo-mark.svg` in `frontend/public/` |

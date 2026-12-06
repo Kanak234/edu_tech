@@ -86,6 +86,12 @@ class Settings:
     # stage demo when internet or the API key fails (worst-case preparation).
     force_demo: bool = field(default_factory=lambda: _flag("FORCE_DEMO"))
 
+    # --- Teacher PIN ----------------------------------------------------------
+    # NIDAN reports contain children's results. If TEACHER_PIN is set, viewing or
+    # deleting reports needs this PIN (sent in the X-Teacher-Pin header).
+    # WHY: without it anyone who knows the URL could read or delete the class data.
+    teacher_pin: str = field(default_factory=lambda: os.getenv("TEACHER_PIN", "").strip())
+
     @property
     def ai_configured(self) -> bool:
         # True when at least one way of reaching Gemini is set up.

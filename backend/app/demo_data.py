@@ -202,11 +202,23 @@ DEMO_NIDAN: dict[str, Any] = {
 }
 
 
+def demo_key(hint: str = "") -> str:
+    """Which sample fits words in `hint` (e.g. the video title)."""
+    text = (hint or "").lower()
+    return "bst" if any(w in text for w in ("tree", "bst", "dsa", "data structure", "algorithm", "search")) else "projectile"
+
+
 def demo_lesson(hint: str = "") -> dict[str, Any]:
     """Pick the sample whose topic matches words in `hint` (e.g. the video title)."""
-    text = (hint or "").lower()
-    key = "bst" if any(w in text for w in ("tree", "bst", "dsa", "data structure", "algorithm", "search")) else "projectile"
-    return deepcopy(DEMO_LESSONS[key])
+    return deepcopy(DEMO_LESSONS[demo_key(hint)])
+
+
+def demo_lesson_by_id(lesson_id: str) -> dict[str, Any] | None:
+    """Demo lesson ids look like 'demo-<key>-<videoId>' so a doubt can find its sample again."""
+    parts = (lesson_id or "").split("-")
+    if len(parts) < 2 or parts[1] not in DEMO_LESSONS:
+        return None
+    return {**deepcopy(DEMO_LESSONS[parts[1]]), "source": "demo"}
 
 
 def demo_nidan() -> dict[str, Any]:

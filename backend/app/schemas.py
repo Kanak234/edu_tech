@@ -87,6 +87,18 @@ class LectureAI(BaseModel):
     simulation: SimulationAI
 
 
+class DoubtRequest(BaseModel):
+    lesson_id: str = Field(max_length=200)
+    question: str = Field(min_length=3, max_length=400)
+    language: Language = "english"
+
+
+class DoubtAI(BaseModel):
+    answer: str = Field(description="Clear answer in 3-6 sentences, using the lecture's own explanation")
+    timestamp_sec: int = Field(description="Second in the video where this is best explained, or -1 if not in the video")
+    follow_up: str = Field(description="One short follow-up question to check understanding")
+
+
 # ---------------------------------------------------------------------------
 # NIDAN — what Gemini returns for a photo of a child's worksheet
 # ---------------------------------------------------------------------------

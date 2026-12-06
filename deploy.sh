@@ -33,7 +33,8 @@ for ROLE in roles/aiplatform.user roles/datastore.user; do
     --condition=None >/dev/null
 done
 
-ENV_VARS="FIRESTORE_ENABLED=true,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,GOOGLE_CLOUD_LOCATION=$AI_LOCATION,GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}"
+# Optional: TEACHER_PIN=1234 bash deploy.sh <ID>  -> protects the NIDAN dashboard.
+ENV_VARS="TEACHER_PIN=${TEACHER_PIN:-},FIRESTORE_ENABLED=true,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,GOOGLE_CLOUD_LOCATION=$AI_LOCATION,GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}"
 if [[ -n "${GEMINI_API_KEY:-}" ]]; then
   # Key goes to Secret Manager — never into the code or the image.
   gcloud services enable secretmanager.googleapis.com

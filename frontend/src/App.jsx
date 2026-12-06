@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { NavLink, Route, Routes, Link } from 'react-router-dom'
 import { api } from './api.js'
 import { giveConsent, hasConsent } from './progress.js'
+import { isLowData, setLowData } from './settings.js'
 import Home from './pages/Home.jsx'
 import NotFound from './pages/NotFound.jsx'
 import { Privacy, Terms } from './pages/Legal.jsx'
@@ -29,6 +30,18 @@ function StatusBadge() {
     <span className="badge badge-ok" title={`${health.ai_backend} · ${health.model} · ${health.storage}`}>
       Gemini connected
     </span>
+  )
+}
+
+function LowDataToggle() {
+  // Saves mobile data: videos load on tap, no thumbnails, lighter 3D. Remembered in this browser.
+  const [on, setOn] = useState(isLowData)
+  return (
+    <button className={`badge lowdata ${on ? 'badge-ok' : ''}`} aria-pressed={on}
+      title="Low-data mode: videos load only on tap, lighter 3D"
+      onClick={() => { setLowData(!on); setOn(!on) }}>
+      📶 {on ? 'Low data ON' : 'Low data'}
+    </button>
   )
 }
 
@@ -66,6 +79,7 @@ export default function App() {
           <NavLink to="/dashboard">Teacher</NavLink>
           <NavLink to="/progress">My Progress</NavLink>
         </nav>
+        <LowDataToggle />
         <StatusBadge />
       </header>
 

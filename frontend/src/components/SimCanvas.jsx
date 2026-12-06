@@ -8,6 +8,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { TEMPLATES } from '../sims/index.js'
 import { disposeObject } from '../sims/common.js'
+import { isLowData } from '../settings.js'
 
 function webglAvailable() {
   try {
@@ -35,8 +36,10 @@ export default function SimCanvas({ templateId, params, playing, resetKey, onRea
       return undefined
     }
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)) // cap for laptop GPUs
+    const low = isLowData()
+    // Low-data/low-power: no antialiasing and 1× pixels = much less GPU work on cheap phones.
+    const renderer = new THREE.WebGLRenderer({ antialias: !low, alpha: true, preserveDrawingBuffer: true })
+    renderer.setPixelRatio(low ? 1 : Math.min(window.devicePixelRatio, 2)) // cap for laptop GPUs
     renderer.outputColorSpace = THREE.SRGBColorSpace
     host.appendChild(renderer.domElement)
 

@@ -7,6 +7,7 @@ API ROUTES
   POST /api/lecture           -> YouTube link -> study pack   (lecture.py)
   GET  /api/lecture/{id}      -> open a cached study pack
   GET  /api/lectures/recent   -> recently analysed videos
+  POST /api/doubt             -> ask a doubt about an analysed lecture
   POST /api/nidan             -> worksheet photo -> diagnosis (nidan.py)
   GET  /api/nidan/reports     -> all saved diagnoses + class heatmap
   DELETE /api/nidan/reports/{id}
@@ -18,19 +19,20 @@ FLOW: browser -> these routes -> lecture.py / nidan.py -> gemini.py + storage.py
 
 from __future__ import annotations
 
+import hmac
 import logging
 import threading
 import time
 from collections import defaultdict, deque
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import lecture, nidan
 from .config import settings
-from .schemas import LectureRequest
+from .schemas import DoubtRequest, LectureRequest
 from .simulations import catalog_for_client
 from .storage import FirestoreStore, get_store
 
@@ -44,7 +46,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.cors_origins),
     allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-Teacher-Pin"],
 )
 
 
@@ -98,6 +100,7 @@ def health():
         "model": settings.gemini_model,
         "storage": "firestore" if isinstance(store, FirestoreStore) else "file",
         "demo_mode": settings.force_demo or not settings.ai_configured,
+        "teacher_pin_required": bool(settings.teacher_pin),
     }
 
 
@@ -114,6 +117,15 @@ def analyze_lecture(body: LectureRequest, request: Request):
         # Plain `def` (not async): FastAPI runs it in a thread, so a 40 s Gemini
         # call does not block other users.
         return lecture.analyze_lecture(str(body.url), body.language, refresh=body.refresh, demo=body.demo)
+    except lecture.LectureError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
+@app.post("/api/doubt")
+def ask_doubt(body: DoubtRequest, request: Request):
+    _check_rate(request)
+    try:
+        return lecture.ask_doubt(body.lesson_id, body.question, body.language)
     except lecture.LectureError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
 
@@ -160,14 +172,22 @@ async def diagnose(
         raise HTTPException(exc.status, str(exc)) from exc
 
 
+def _check_teacher_pin(pin: str | None) -> None:
+    # compare_digest = constant-time compare, so the PIN can't be guessed by timing.
+    if settings.teacher_pin and not hmac.compare_digest((pin or "").encode(), settings.teacher_pin.encode()):
+        raise HTTPException(401, "Teacher PIN required.")
+
+
 @app.get("/api/nidan/reports")
-def nidan_reports():
+def nidan_reports(x_teacher_pin: str | None = Header(default=None)):
+    _check_teacher_pin(x_teacher_pin)
     reports = nidan.list_reports()
     return {"reports": reports, "summary": nidan.class_summary(reports)}
 
 
 @app.delete("/api/nidan/reports/{report_id}")
-def delete_nidan_report(report_id: str):
+def delete_nidan_report(report_id: str, x_teacher_pin: str | None = Header(default=None)):
+    _check_teacher_pin(x_teacher_pin)
     if not nidan.delete_report(report_id):
         raise HTTPException(404, "Report not found.")
     return {"deleted": report_id}

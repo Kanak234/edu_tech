@@ -15,12 +15,13 @@ FLOW: main.py POST /api/lecture -> analyze_lecture() -> storage + gemini + simul
 from __future__ import annotations
 
 import logging
+import re
 import time
 from typing import Any
 
 from . import demo_data, gemini, youtube
 from .config import settings
-from .schemas import LectureAI
+from .schemas import DoubtAI, LectureAI
 from .simulations import catalog_for_prompt, sanitize_simulation
 from .storage import get_store
 
@@ -125,8 +126,9 @@ def analyze_lecture(url: str, language: str = "english", refresh: bool = False, 
     # Demo path: no AI available OR explicitly asked for — clearly labelled sample data.
     if demo or settings.force_demo or not settings.ai_configured:
         title = youtube.fetch_title(video_id) if not settings.force_demo else None
+        key = demo_data.demo_key(title or "")
         lesson = normalize(demo_data.demo_lesson(title or ""))
-        lesson.update({"id": f"demo-{video_id}", "video_id": None, "url": None, "language": language,
+        lesson.update({"id": f"demo-{key}-{video_id}", "video_id": None, "url": None, "language": language,
                        "source": "demo", "created_at": time.time(),
                        "notice": "Sample lesson shown because the AI is not connected. It is NOT generated from your video."})
         return lesson
@@ -180,3 +182,55 @@ def recent_lessons(limit: int = 12) -> list[dict[str, Any]]:
     items = get_store().list(COLLECTION, limit=limit)
     return [{"id": i.get("id"), "title": i.get("title"), "subject": i.get("subject"), "video_id": i.get("video_id"),
              "language": i.get("language"), "url": i.get("url"), "created_at": i.get("created_at")} for i in items]
+
+
+# ---------------------------------------------------------------------------
+# "Doubt poochho" — ask a question about an analysed lecture.
+# WHY: students get stuck on ONE line of a lecture; instead of re-watching 40 minutes,
+# they type the doubt and get an answer + the exact second to re-watch.
+# FLOW: main.py POST /api/doubt -> ask_doubt() -> Gemini (video) -> fallback: notes as context.
+# ---------------------------------------------------------------------------
+def _lesson_context(lesson: dict[str, Any]) -> str:
+    """The study pack as plain text — a cheap, reliable context if the video can't be used."""
+    lines = [f"Title: {lesson.get('title')}", f"Summary: {lesson.get('summary')}"]
+    for n in lesson.get("notes") or []:
+        lines.append(f"[{n.get('timestamp_sec', 0)}s] {n.get('heading')}: " + " | ".join(n.get("points") or []))
+    for c in lesson.get("key_concepts") or []:
+        lines.append(f"{c.get('term')}: {c.get('explanation')}")
+    return "\n".join(lines)[:20_000]
+
+
+def ask_doubt(lesson_id: str, question: str, language: str = "english") -> dict[str, Any]:
+    lesson = get_lesson(lesson_id) or demo_data.demo_lesson_by_id(lesson_id)
+    question = question.strip()
+    if not lesson or lesson.get("source") == "demo" or settings.force_demo or not settings.ai_configured:
+        # Demo / offline: answer from the study pack's own key concepts — clearly labelled.
+        q_words = set(re.findall(r"[a-z0-9]+", question.lower()))
+        hint = next((c for c in (lesson or {}).get("key_concepts", [])
+                     if q_words & set(re.findall(r"[a-z0-9]+", str(c.get("term", "")).lower()))), None)
+        answer = (f"{hint['term']}: {hint['explanation']}" if hint else
+                  "Sample mode: the AI is not connected, so live doubt answers are unavailable. "
+                  "Check the Notes and Concepts tabs for this topic.")
+        return {"answer": answer, "timestamp_sec": -1, "follow_up": "", "source": "demo"}
+
+    prompt = (f"A student watching this lecture asks: \"{question}\"\n"
+              "Answer like a patient teacher using the lecture's own explanation and examples. "
+              "If the lecture does not cover it, say so briefly and answer from standard textbook knowledge. "
+              "Give the second in the video where it is best explained (-1 if not covered). "
+              f"{LANGUAGE_RULES.get(language, LANGUAGE_RULES['english'])}")
+    source = "gemini-video"
+    try:
+        if not lesson.get("url"):
+            raise gemini.GeminiError("lesson has no video")
+        raw = gemini.generate_json([gemini.youtube_part(lesson["url"]), prompt], DoubtAI, temperature=0.2)
+    except gemini.GeminiError:
+        source = "gemini-notes"
+        try:
+            raw = gemini.generate_json([f"LECTURE STUDY PACK:\n{_lesson_context(lesson)}\n\n{prompt}"], DoubtAI,
+                                       temperature=0.2)
+        except gemini.GeminiError as exc:
+            raise LectureError(f"Could not answer right now: {exc}", status=502) from exc
+    ts = raw.get("timestamp_sec")
+    return {"answer": str(raw.get("answer") or "")[:2000],
+            "timestamp_sec": int(ts) if isinstance(ts, int) and ts >= 0 else -1,
+            "follow_up": str(raw.get("follow_up") or "")[:300], "source": source}

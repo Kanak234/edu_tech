@@ -28,6 +28,15 @@ VIDYA turns passive YouTube learning into active learning, and gives teachers an
 | F8 | Progress | Local history | Weak concepts sorted by wrong count. History can be cleared. |
 | F9 | Demo mode | No AI or `FORCE_DEMO` | A sample is shown with a visible "Sample data" label. Demo NIDAN reports are not saved. |
 
+| F10 | Tukka detector | Each answer marked Pakka/Tukka | Correct-but-tukka counts as not learnt, goes to revision, and is shown in the score card. |
+| F11 | Spaced revision | Wrong + tukka questions enter a Leitner deck (1/3/7/14 days) | "Aaj revise karo" on My Progress shows due cards; right moves a card up a box, wrong resets it to tomorrow. |
+| F12 | Doubt poochho | Ask a question about the lecture → POST `/api/doubt` | Answer + "▶ Explained at mm:ss". Falls back to study-pack notes if the video fails. Demo mode answers from key concepts. |
+| F13 | Flashcards | Key concepts as flip cards | Flip on tap/Enter. "Didn't know" sends the card to the back of the pile. |
+| F14 | Share at second | Copy link `/lesson/<id>?t=<sec>` / WhatsApp | Opening the link starts the video at that second. |
+| F15 | Low-data mode | Header toggle | Video loads only on tap, no thumbnails, 3D at 1× pixels without antialiasing. |
+| F16 | Teacher PIN | `TEACHER_PIN` env | Dashboard and delete need the PIN (constant-time check). Without the env var the dashboard stays open. |
+| F17 | Keyboard quiz | 1–4 / G / Enter | Works without the mouse. |
+
 ## 6. Edge cases
 Private/age-restricted/very long video, or no captions → a clear error plus a "Try the sample lesson" link. Gemini returns malformed questions → dropped. Unknown simulation → "explore the lab" message. Unreadable photo → empty items and the reason given. Spam → 12 AI requests/min per IP (429). Network down → friendly fetch error. WebGL unsupported → fallback message.
 

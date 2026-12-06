@@ -24,6 +24,7 @@ At the end it prints the live URL and calls `/api/health`. Check that `"ai_conne
 | `GEMINI_MODEL` | Change this if a model is renamed or retired |
 | `FIRESTORE_ENABLED` | `true` on Cloud Run |
 | `FORCE_DEMO` | `true` = sample data only (stage emergency switch) |
+| `TEACHER_PIN` | PIN for the NIDAN teacher dashboard (recommended) |
 | `AI_REQUESTS_PER_MINUTE` | Per-IP limit for AI routes (default 12) |
 
 ## Before the demo (worst-case prep)
