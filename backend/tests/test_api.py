@@ -456,3 +456,15 @@ def test_ai_chain_respects_time_budget(monkeypatch):
         assert "Nemotron: skipped" in str(err.value)
     finally:
         object.__setattr__(settings, "nemotron_api_key", old)
+
+
+def test_firebase_key_env_parsing(monkeypatch):
+    import base64
+    import json as _j
+    info = {"type": "service_account", "project_id": "vidya-kanak-2026"}
+    monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT", base64.b64encode(_j.dumps(info).encode()).decode())
+    assert settings.firebase_service_account["project_id"] == "vidya-kanak-2026"
+    monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT", _j.dumps(info))
+    assert settings.firebase_service_account["type"] == "service_account"
+    monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT", "garbage")
+    assert settings.firebase_service_account is None

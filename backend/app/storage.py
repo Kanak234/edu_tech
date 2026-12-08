@@ -93,11 +93,20 @@ class FileStore:
 class FirestoreStore:
     """Same API on Google Cloud Firestore (collection -> documents)."""
 
-    def __init__(self, project: str | None):
-        from google.cloud import firestore  # lazy import: only needed on Cloud Run
+    def __init__(self, project: str | None, sa_info: dict | None = None):
+        from google.cloud import firestore  # lazy import: only needed when Firestore is on
 
         self._fs = firestore
-        self.db = firestore.Client(project=project or None)
+        if sa_info:
+            # VERCEL: no Google identity there, so we log in with a service-account key that lives ONLY
+            # in a Vercel environment variable (never in the code / GitHub). Role: Cloud Datastore User.
+            from google.oauth2 import service_account
+
+            creds = service_account.Credentials.from_service_account_info(sa_info)
+            self.db = firestore.Client(project=project or sa_info.get("project_id"), credentials=creds)
+        else:
+            # CLOUD RUN: the service's own Google identity is used automatically (no key at all).
+            self.db = firestore.Client(project=project or None)
 
     def get(self, collection, key):
         snap = self.db.collection(collection).document(safe_key(key)).get()
@@ -125,9 +134,10 @@ class FirestoreStore:
 @lru_cache(maxsize=1)
 def get_store() -> Store:
     """Pick the backend once at startup. Firestore problems fall back to files (worst-case safety)."""
-    if settings.firestore_enabled:
+    sa_info = settings.firebase_service_account
+    if settings.firestore_enabled or sa_info:
         try:
-            store = FirestoreStore(settings.gcp_project)
+            store = FirestoreStore(settings.gcp_project, sa_info)
             log.info("Using Firestore storage")
             return store
         except Exception as exc:

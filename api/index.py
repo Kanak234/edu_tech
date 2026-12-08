@@ -6,7 +6,8 @@ imports the same FastAPI app from backend/app, so there is ONE codebase for Clou
 and Vercel. Vercel serves the built React app (frontend/dist) as static files itself.
 
 LIMITS ON VERCEL (fine for testing, not for the final demo):
-- Disk is temporary (/tmp): cached lessons and NIDAN reports disappear when the function restarts.
+- Disk is temporary (/tmp) UNLESS FIREBASE_SERVICE_ACCOUNT is set → then Firestore keeps packs + NIDAN reports
+  (scripts/firebase_setup.sh makes the key).
 - Each request has a time limit (maxDuration in vercel.json); very long videos may time out.
 FLOW: browser -> /api/... -> (vercel.json rewrite) -> this file -> backend/app/main.py
 """

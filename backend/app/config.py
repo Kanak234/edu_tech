@@ -134,6 +134,23 @@ class Settings:
         return bool(self.nemotron_api_key and self.nemotron_model)
 
     @property
+    def firebase_service_account(self) -> dict | None:
+        """FIREBASE_SERVICE_ACCOUNT = the key file's JSON, raw or base64 (one line, easy to paste in Vercel).
+        When set, Firestore is used automatically. Returns None when unset or unreadable."""
+        raw = os.getenv("FIREBASE_SERVICE_ACCOUNT", "").strip()
+        if not raw:
+            return None
+        import base64
+        import json as _json
+
+        try:
+            text = raw if raw.startswith("{") else base64.b64decode(raw).decode("utf-8")
+            info = _json.loads(text)
+            return info if info.get("type") == "service_account" else None
+        except Exception:
+            return None
+
+    @property
     def ai_configured(self) -> bool:
         # True when at least one AI provider is set up (Gemini primary, Nemotron backup).
         return self.gemini_configured or self.nemotron_configured

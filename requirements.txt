@@ -1,6 +1,7 @@
 # Python packages for the VERCEL deploy (api/index.py). Cloud Run uses backend/requirements.txt.
-# Firestore is left out on purpose (keeps the function small; Vercel uses /tmp file storage).
+# Firestore: used when FIREBASE_SERVICE_ACCOUNT is set in Vercel (otherwise temporary /tmp files).
 fastapi>=0.115
 pydantic>=2.7
 python-multipart>=0.0.9
 google-genai>=1.0
+google-cloud-firestore>=2.16
