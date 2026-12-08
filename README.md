@@ -55,6 +55,16 @@ Known gaps are listed honestly in [docs/GAPS.md](docs/GAPS.md).
 |---|---|
 | ![BST](docs/screenshots/lab_bst.png) | ![NIDAN](docs/screenshots/nidan.png) |
 
+### v1.7 — No more 504 on "Read notes + quiz" (8 Dec 2026)
+- **Time budget for AI**: one 50 s clock per request (Vercel cuts at 60 s). Gemini's first model gets max 25 s,
+  every later step only the time left; steps are skipped when < 8 s remain → clean offline answer, never a 504 page.
+  Tunable: `AI_BUDGET_SEC`, `GEMINI_STEP_SEC`.
+- **Browser fallback**: 55 s stopwatch; on 504/5xx the app opens the instant offline pack (`offline: true`), with a
+  🔄 AI notes button to try again.
+- **Offline quiz**: chapters without AI now get an auto MCQ quiz from the syllabus key points (one right answer each).
+- **🔊 Suno**: read any notes section aloud (browser voice, Hindi voice for Hindi packs).
+- **🎯 Sirf galat wale**: after a quiz, retry only the wrong + tukka questions.
+
 ### v1.6 — Gemma 4 + simpler app (8 Dec 2026)
 - **AI chain is now all-Google first:** Gemini 3.8 Flash → (if busy) **Gemma 4**, Google's open model, on the same API key — it also reads worksheet photos → (last) NVIDIA Nemotron for text. Every answer says which model wrote it.
 - The **Revise** section was removed to keep the app simple (quizzes still explain every wrong answer).
@@ -126,7 +136,7 @@ This enables the APIs, creates Firestore, grants Vertex AI access and deploys to
 ## Tests
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && python -m pytest -q    # 30 tests: study packs, doubts, NIDAN, security (PIN fail-closed, image check, headers, retention), rate limit
+cd backend && pip install -r requirements-dev.txt && python -m pytest -q    # 35 tests: study packs, doubts, NIDAN, security (PIN fail-closed, image check, headers, retention), rate limit
 ```
 
 ## Project structure

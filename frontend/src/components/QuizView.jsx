@@ -10,8 +10,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { saveAttempt } from '../progress.js'
 import { addToDeck } from '../revision.js'
 
+//  4. "Sirf galat wale": after submit, retry ONLY the wrong + tukka questions — the fastest way to fix
+//     weak spots (no time wasted on what you already know). Back to all questions with "Retry all".
 export default function QuizView({ lesson }) {
-  const questions = lesson.quiz || []
+  const all = lesson.quiz || []
+  const [only, setOnly] = useState(null) // null = all questions; else array of original indexes
+  const questions = useMemo(() => (only ? only.map((i) => all[i]) : all), [only, all])
   const [answers, setAnswers] = useState({}) // question index -> chosen option index
   const [guess, setGuess] = useState({}) // question index -> true if "tukka"
   const [submitted, setSubmitted] = useState(false)
@@ -57,13 +61,26 @@ export default function QuizView({ lesson }) {
   if (!questions.length) return <p className="muted">No quiz was generated for this topic.</p>
 
   const retry = () => {
+    setOnly(null)
     setAnswers({})
     setGuess({})
     setSubmitted(false)
   }
 
+  // Original indexes of the questions that were wrong or a lucky guess in this round.
+  const weak = questions.map((_q, i) => i).filter((i) => !isRight(i) || guess[i])
+  const retryWeak = () => {
+    const base = only || all.map((_q, i) => i)
+    setOnly(weak.map((i) => base[i]))
+    setAnswers({})
+    setGuess({})
+    setSubmitted(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   return (
     <div className="quiz">
+      {only && !submitted && <p className="chip chip-warn">Practice round: only the {questions.length} you got wrong / guessed</p>}
       {!submitted && (
         <p className="muted small">
           Tip: mark <strong>Tukka</strong> if you are guessing — lucky guesses don't count as learnt.
@@ -79,7 +96,10 @@ export default function QuizView({ lesson }) {
               : score >= questions.length / 2 ? 'Good — read the explanations of the wrong and tukka ones once more.'
                 : 'Read the notes for the wrong ones and try again.'}
           </span>
-          <button className="btn btn-ghost" onClick={retry}>Retry</button>
+          <div className="row">
+            {weak.length > 0 && <button className="btn btn-primary" onClick={retryWeak}>🎯 Sirf galat wale ({weak.length})</button>}
+            <button className="btn btn-ghost" onClick={retry}>Retry all</button>
+          </div>
         </div>
       )}
       {questions.map((q, i) => {

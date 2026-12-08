@@ -162,9 +162,10 @@ def get_curriculum():
 
 @app.post("/api/topic")
 def topic_pack(body: TopicRequest, request: Request):
-    _check_rate(request)
+    if not body.offline:
+        _check_rate(request)  # the offline pack uses no AI → never rate-limited
     try:
-        return curriculum.study_pack(body.topic_id, body.language, refresh=body.refresh)
+        return curriculum.study_pack(body.topic_id, body.language, refresh=body.refresh, offline=body.offline)
     except lecture.LectureError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
 

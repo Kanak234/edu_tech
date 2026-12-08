@@ -117,6 +117,10 @@ class Settings:
     # Seconds to wait for the backup. Kept under Vercel's 60 s cap so a slow answer becomes a clean
     # fallback (offline pack / clear error) instead of a 504 "timed out" page.
     nemotron_timeout: float = field(default_factory=lambda: float(os.getenv("NEMOTRON_TIMEOUT", "45")))
+    # Total AI time per request (Vercel cuts at 60 s → keep 50 s so we answer with the offline pack, not a 504).
+    ai_budget_sec: float = field(default_factory=lambda: float(os.getenv("AI_BUDGET_SEC", "50")))
+    # Max seconds for the FIRST Gemini model; the rest of the budget is left for Gemma / Nemotron.
+    gemini_step_sec: float = field(default_factory=lambda: float(os.getenv("GEMINI_STEP_SEC", "25")))
     # Optional second Nemotron model tried if the main one fails (empty = none; nano-9b-v2 was retired).
     nemotron_fast_model: str = field(
         default_factory=lambda: os.getenv("NEMOTRON_FAST_MODEL", "").strip())

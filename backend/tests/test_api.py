@@ -416,3 +416,43 @@ def test_gemma_parses_json_from_text(monkeypatch):
     monkeypatch.setattr(gemini, "_client", lambda: _types.SimpleNamespace(models=FakeModels()))
     out = gemini._gemma_json(["What is velocity?"], DoubtAI, 0.2)
     assert out["answer"] == "Speed + direction"
+
+
+def test_offline_pack_is_instant_and_has_quiz(monkeypatch):
+    # Browser asks for offline=True after a 504 → must NOT call the AI and must include a real quiz.
+    monkeypatch.setattr(gemini, "generate_json", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no AI")))
+    topic = client.get("/api/curriculum").json()[0]
+    d = client.post("/api/topic", json={"topic_id": topic["id"], "offline": True}).json()
+    assert d["source"] == "demo" and d["notes"] and len(d["quiz"]) >= 2
+    for q in d["quiz"]:
+        assert len(set(q["options"])) == 4 and 0 <= q["answer_index"] < 4
+
+
+def test_offline_quiz_every_topic():
+    from app import curriculum
+    for t in curriculum.TOPICS:
+        qs = curriculum.offline_quiz(t)
+        assert qs, t["id"]
+        assert all(q["options"][q["answer_index"]] in (t["title"], *t["points"]) for q in qs)
+
+
+def test_ai_chain_respects_time_budget(monkeypatch):
+    # Gemini eats the whole budget → Gemma and Nemotron are SKIPPED (not started) → fast clean error,
+    # so the route answers with the offline pack instead of Vercel's 504 page.
+    import time
+
+    def slow_gemini(p, s, t):
+        time.sleep(0.3)
+        raise gemini.GeminiError("timed out")
+
+    monkeypatch.setattr(gemini, "_gemini_json", slow_gemini)
+    monkeypatch.setattr(gemini, "_gemma_json", lambda *a: (_ for _ in ()).throw(AssertionError("must skip")))
+    monkeypatch.setattr(gemini, "_nemotron_json", lambda *a: (_ for _ in ()).throw(AssertionError("must skip")))
+    old = settings.nemotron_api_key
+    object.__setattr__(settings, "nemotron_api_key", "nv-test")
+    try:
+        with pytest.raises(gemini.GeminiError) as err:
+            gemini.generate_json(["prompt"], object, budget=0.2)
+        assert "Nemotron: skipped" in str(err.value)
+    finally:
+        object.__setattr__(settings, "nemotron_api_key", old)

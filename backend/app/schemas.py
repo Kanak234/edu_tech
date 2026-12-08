@@ -84,6 +84,7 @@ class TopicRequest(BaseModel):
     topic_id: str = Field(max_length=120)
     language: Language = "english"
     refresh: bool = False
+    offline: bool = False  # True = skip AI, return the instant offline pack (used after a timeout)
 
 
 class DoubtRequest(BaseModel):

@@ -16,6 +16,7 @@ FLOW: GET /api/curriculum -> list_topics() ; POST /api/topic -> study_pack(topic
 
 from __future__ import annotations
 
+import random
 import time
 from typing import Any
 
@@ -257,6 +258,41 @@ def list_topics() -> list[dict[str, Any]]:
     return [{**t, "links": links_for(t)} for t in TOPICS]
 
 
+def offline_quiz(t: dict[str, Any], n: int = 6) -> list[dict[str, Any]]:
+    """
+    Quiz WITHOUT AI, built from the syllabus key points — so the Quiz tab is never empty.
+    Two question types, both with only ONE right answer (no ambiguity):
+      A) "Which of these is from the chapter X?"  → right = a key point of X,
+         wrong = key points of OTHER chapters of the same class + subject.
+      B) "This fact is from which chapter?"        → right = X, wrong = other chapter titles.
+    Seeded by the topic id → the same chapter always gets the same quiz (stable when shared).
+    """
+    rng = random.Random(t["id"])
+    same = [o for o in TOPICS if o["id"] != t["id"] and o["subject"] == t["subject"] and o["cls"] == t["cls"]]
+    if len(same) < 3:  # tiny subject list → borrow from neighbouring classes of the same subject
+        same += [o for o in TOPICS if o["id"] != t["id"] and o["subject"] == t["subject"] and o not in same]
+    if len(same) < 3:  # still too few (e.g. Computer Science) → any chapter of the same class
+        same += [o for o in TOPICS if o["id"] != t["id"] and o["cls"] == t["cls"] and o not in same]
+    same = [o for o in same if o["title"] != t["title"]]
+    if len(same) < 3:
+        return []
+    qs: list[dict[str, Any]] = []
+    for point in t["points"]:
+        others = rng.sample(same, 3)
+        opts = [point] + [rng.choice(o["points"]) for o in others]
+        rng.shuffle(opts)
+        qs.append({"question": f"Which of these is from the chapter \"{t['title']}\"?", "options": opts,
+                   "answer_index": opts.index(point), "concept": t["title"], "timestamp_sec": 0,
+                   "explanation": f"Correct: \"{point}\" — this is a key point of {t['title']}. The others are from "
+                                  + ", ".join(o["title"] for o in others) + "."})
+        titles = [t["title"]] + [o["title"] for o in rng.sample(same, 3)]
+        rng.shuffle(titles)
+        qs.append({"question": f"\"{point}\" — this is from which chapter?", "options": titles,
+                   "answer_index": titles.index(t["title"]), "concept": t["title"], "timestamp_sec": 0,
+                   "explanation": f"It is from {t['title']} (Class {t['cls']} {t['subject']})."})
+    return qs[:n]
+
+
 def _demo_pack(t: dict[str, Any]) -> dict[str, Any]:
     """Offline pack built only from the built-in key points (no AI) — clearly labelled."""
     return {
@@ -265,24 +301,27 @@ def _demo_pack(t: dict[str, Any]) -> dict[str, Any]:
         "summary": " ".join(t["points"]),
         "notes": [{"timestamp_sec": 0, "heading": f"Key idea {i + 1}", "points": [p]} for i, p in enumerate(t["points"])],
         "key_concepts": [{"term": f"Key idea {i + 1}", "explanation": p} for i, p in enumerate(t["points"])],
-        "quiz": [],
+        "quiz": offline_quiz(t),
         "mindmap_root": t["title"],
         "mindmap": [{"label": f"Idea {i + 1}", "children": [p[:60]]} for i, p in enumerate(t["points"])],
         "simulation": {"template_id": t["lab"], "title": "", "explanation": "", "try_this": [], "params": {}} if t["lab"] else None,
     }
 
 
-def study_pack(topic_id: str, language: str = "english", refresh: bool = False) -> dict[str, Any]:
+def study_pack(topic_id: str, language: str = "english", refresh: bool = False,
+               offline: bool = False) -> dict[str, Any]:
     t = TOPIC_BY_ID.get(topic_id)
     if not t:
         raise LectureError("Unknown topic.", status=404)
     base = {"topic": {k: t[k] for k in ("id", "cls", "subject", "title", "lab")}, "links": links_for(t),
             "video_id": None, "url": None, "language": language, "created_at": time.time()}
 
-    if settings.force_demo or not settings.ai_configured:
+    if offline or settings.force_demo or not settings.ai_configured:
+        # offline=True: the browser asks for this when the AI request failed/timed out → instant answer.
         lesson = normalize(_demo_pack(t))
         lesson.update(base, id=f"topic-demo-{topic_id}", source="demo",
-                      notice="Offline pack from built-in key points (AI not connected) — connect Gemini for full notes and a quiz.")
+                      notice=("AI was slow — showing the quick offline notes + quiz. Tap 🔄 AI notes to try again."
+                              if offline else "Offline pack from built-in key points (AI not connected)."))
         return lesson
 
     store = get_store()
@@ -294,8 +333,8 @@ def study_pack(topic_id: str, language: str = "english", refresh: bool = False) 
     prompt = f"""You are an expert CBSE/NCERT teacher. Create a study pack for:
 Class {t['cls']} {t['subject']} — topic "{t['title']}" (follow the NCERT syllabus for this class; do not go beyond it).
 Key points to cover at minimum: {' | '.join(t['points'])}
-Produce: title, subject, a 4-6 sentence summary, 4-8 note sections (timestamp_sec = 0), 4-8 key concepts with exact
-definitions/formulas, exactly 6 exam-style MCQs (4 options, answer_index, explanation, concept, timestamp_sec = 0),
+Produce (keep it compact — short sentences): title, subject, a 3-5 sentence summary, 4-6 note sections
+(timestamp_sec = 0), 4-6 key concepts with exact definitions/formulas, exactly 6 exam-style MCQs (4 options, answer_index, explanation, concept, timestamp_sec = 0),
 a mind map, and the best 3D simulation from this list (or "none"):
 {catalog_for_prompt()}
 Be factually correct and age-appropriate for Class {t['cls']}. {LANGUAGE_RULES.get(language, LANGUAGE_RULES['english'])}"""
@@ -304,7 +343,7 @@ Be factually correct and age-appropriate for Class {t['cls']}. {LANGUAGE_RULES.g
     except gemini.GeminiError:
         lesson = normalize(_demo_pack(t))  # worst case: still useful offline pack
         lesson.update(base, id=f"topic-demo-{topic_id}", source="demo",
-                      notice="AI is busy right now — showing the offline key points. Try again in a minute.")
+                      notice="AI is busy right now — showing the quick offline notes + quiz. Tap 🔄 AI notes in a minute.")
         return lesson
     provider = raw.pop("_provider", "gemini")
     lesson = normalize(raw)

@@ -76,7 +76,15 @@ export default function LearnPage() {
     setLoadingId(t.id)
     setError('')
     try {
-      const lesson = await api.topicPack(t.id, language)
+      let lesson
+      try {
+        lesson = await api.topicPack(t.id, language)
+      } catch (e) {
+        // 504 / 5xx / timeout = AI was slow → open the instant offline notes + quiz instead of an error.
+        // (404 = unknown topic, 429 = too many requests, 0 = no internet → real errors, show them.)
+        if (!(e.status === 504 || e.status >= 500)) throw e
+        lesson = await api.offlinePack(t.id, language)
+      }
       navigate(`/lesson/${encodeURIComponent(lesson.id)}`, { state: { lesson } })
     } catch (e) {
       setError(e.message)

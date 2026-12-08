@@ -27,6 +27,31 @@ from .config import settings
 log = logging.getLogger("vidya.gemini")
 
 
+# ── Time budget ───────────────────────────────────────────────────────────────
+# WHY: Vercel kills any request after 60 s and shows a 504 page. Before this, Gemini (4 models) →
+# Gemma → Nemotron (45 s) had no shared clock, so a slow day added up to 60 s+ = "Request failed 504".
+# Now ONE deadline is set per request; every step only gets the seconds that are left, and steps are
+# skipped when too little time remains. The caller then shows the offline pack instead of a 504.
+import contextvars
+import time as _time
+
+_DEADLINE: contextvars.ContextVar[float] = contextvars.ContextVar("ai_deadline", default=0.0)
+
+
+def _left() -> float:
+    """Seconds left in this request's AI budget (large number when no budget is set)."""
+    d = _DEADLINE.get()
+    return 1e9 if not d else d - _time.monotonic()
+
+
+def _step_timeout(cap: float) -> float:
+    """Timeout for ONE provider call: never more than `cap`, never past the deadline (2 s spare)."""
+    return max(1.0, min(cap, _left() - 2.0))
+
+
+MIN_STEP = 8.0  # a full JSON answer needs at least ~8 s; with less time left we skip the step
+
+
 class GeminiError(RuntimeError):
     """Raised when Gemini is not configured, fails, or returns unusable JSON."""
 
@@ -64,7 +89,8 @@ def _parse_json(text: str) -> dict[str, Any]:
     return data
 
 
-def generate_json(parts: list[Any], schema: type, *, temperature: float = 0.3) -> dict[str, Any]:
+def generate_json(parts: list[Any], schema: type, *, temperature: float = 0.3,
+                  budget: float | None = None) -> dict[str, Any]:
     """
     Send `parts` (text / image) to the AI and get back a dict that follows `schema`.
     Order (each step only if the one before failed):
@@ -73,20 +99,34 @@ def generate_json(parts: list[Any], schema: type, *, temperature: float = 0.3) -
       3. Nemotron (NVIDIA, text only)                          — last backup
     The returned dict has "_provider" = "gemini" | "gemma" | "nemotron" (shown honestly in the UI).
     """
+    budget = settings.ai_budget_sec if budget is None else budget
+    token = _DEADLINE.set(_time.monotonic() + budget) if budget else None
+    try:
+        return _chain(parts, schema, temperature)
+    finally:
+        if token is not None:
+            _DEADLINE.reset(token)
+
+
+def _chain(parts: list[Any], schema: type, temperature: float) -> dict[str, Any]:
     errors = []
     try:
         return {**_gemini_json(parts, schema, temperature), "_provider": "gemini"}
     except GeminiError as gem_err:
         errors.append(f"Gemini: {_short(gem_err)}")
         log.warning("Gemini failed (%s) — trying Gemma", gem_err)
-    if settings.gemma_models and settings.gemini_configured:
+    if settings.gemma_models and settings.gemini_configured and _left() < MIN_STEP:
+        errors.append("Gemma: skipped (time up)")
+    elif settings.gemma_models and settings.gemini_configured:
         try:
             return {**_gemma_json(parts, schema, temperature), "_provider": "gemma"}
         except GeminiError as gemma_err:
             errors.append(f"Gemma: {_short(gemma_err)}")
             log.warning("Gemma failed (%s)", gemma_err)
     text_only = all(isinstance(p, str) for p in parts)
-    if text_only and settings.nemotron_configured:
+    if text_only and settings.nemotron_configured and _left() < MIN_STEP:
+        errors.append("Nemotron: skipped (time up)")
+    elif text_only and settings.nemotron_configured:
         try:
             return {**_nemotron_json("\n\n".join(parts), schema, temperature), "_provider": "nemotron"}
         except GeminiError as nem_err:
@@ -104,10 +144,15 @@ def _gemma_json(parts: list[Any], schema: type, temperature: float) -> dict[str,
              "JSON Schema:\n" + json.dumps(schema.model_json_schema()))
     last = None
     for model in settings.gemma_models:
+        if _left() < MIN_STEP:
+            break
         try:
             resp = _client().models.generate_content(
                 model=model, contents=[*parts, instr],
-                config=types.GenerateContentConfig(temperature=temperature),
+                config=types.GenerateContentConfig(
+                    temperature=temperature,
+                    http_options=types.HttpOptions(timeout=int(_step_timeout(30) * 1000)),
+                ),
             )
             data = _parse_json(re.sub(r"<think>.*?</think>", "", resp.text or "", flags=re.S))
             return schema.model_validate(data).model_dump()
@@ -124,7 +169,8 @@ def _short(err: Exception) -> str:
 
 def _gemini_retryable(exc: Exception) -> bool:
     msg = str(exc).lower()
-    return "429" in msg or "resource_exhausted" in msg or "quota" in msg or "404" in msg or "not found" in msg or "no longer available" in msg
+    timeout = "timed out" in msg or "timeout" in msg or "deadline" in msg or "503" in msg or "unavailable" in msg
+    return timeout or "429" in msg or "resource_exhausted" in msg or "quota" in msg or "404" in msg or "not found" in msg or "no longer available" in msg
 
 
 def _nemotron_json(prompt: str, schema: type, temperature: float) -> dict[str, Any]:
@@ -160,7 +206,7 @@ def _nemotron_json(prompt: str, schema: type, temperature: float) -> dict[str, A
             headers={"Authorization": f"Bearer {settings.nemotron_api_key}", "Content-Type": "application/json"},
         )
         # timeout < Vercel's 60 s cap, so we fail cleanly (offline pack) instead of a 504 page.
-        with urllib.request.urlopen(req, timeout=settings.nemotron_timeout) as resp:  # noqa: S310
+        with urllib.request.urlopen(req, timeout=_step_timeout(settings.nemotron_timeout)) as resp:  # noqa: S310
             return json.loads(resp.read().decode("utf-8"))
 
     def call_model(model: str) -> dict:
@@ -177,6 +223,9 @@ def _nemotron_json(prompt: str, schema: type, temperature: float) -> dict[str, A
     errors = []
     payload = None
     for model in models:
+        if _left() < MIN_STEP:
+            errors.append(f"{model.split('/')[-1]}: skipped (time up)")
+            break
         try:
             payload = call_model(model)
             break
@@ -253,11 +302,16 @@ def _gemini_json(parts: list[Any], schema: type, temperature: float) -> dict[str
     models = [settings.gemini_model] + [m for m in settings.gemini_fallback_models if m != settings.gemini_model]
     response = None
     for i, model in enumerate(models):
+        if i and _left() < MIN_STEP:
+            raise GeminiError("Gemini request failed: time up before the next model")
+        # First model may use up to gemini_step_sec; it still leaves room for Gemma/Nemotron.
+        cap = settings.gemini_step_sec if i == 0 else 15
         try:
             response = _client().models.generate_content(
                 model=model,
                 contents=parts,
                 config=types.GenerateContentConfig(
+                    http_options=types.HttpOptions(timeout=int(_step_timeout(cap) * 1000)),
                     temperature=temperature,
                     response_mime_type="application/json",
                     response_schema=schema,

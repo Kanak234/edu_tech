@@ -2,13 +2,26 @@
 // WHY one file: pages never build URLs or parse errors themselves; if an endpoint
 // changes, only this file changes. FLOW: pages -> api.js -> /api/... (main.py)
 
-async function request(path, options = {}) {
+// Error with the HTTP status attached (0 = no network, 504 = timed out) so pages can pick a fallback.
+function fail(message, status) {
+  const err = new Error(message)
+  err.status = status
+  return err
+}
+
+async function request(path, options = {}, timeoutMs = 0) {
   let res
+  // Our own stopwatch: Vercel cuts at 60 s with an ugly 504 page; we stop a bit earlier and fall back.
+  const ctrl = timeoutMs ? new AbortController() : null
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null
   try {
-    res = await fetch(path, options)
-  } catch {
+    res = await fetch(path, ctrl ? { ...options, signal: ctrl.signal } : options)
+  } catch (e) {
+    if (e?.name === 'AbortError') throw fail('The AI took too long.', 504)
     // fetch only throws when the network itself fails (Wi-Fi down, server off).
-    throw new Error('Cannot reach the server. Check your internet connection and try again.')
+    throw fail('Cannot reach the server. Check your internet connection and try again.', 0)
+  } finally {
+    if (timer) clearTimeout(timer)
   }
   let body = null
   try {
@@ -19,7 +32,7 @@ async function request(path, options = {}) {
   if (!res.ok) {
     // FastAPI puts the human-readable reason in `detail`.
     const detail = body && (typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail))
-    throw new Error(detail || `Request failed (${res.status})`)
+    throw fail(detail || `Request failed (${res.status})`, res.status)
   }
   return body
 }
@@ -45,7 +58,11 @@ export const api = {
     return request('/api/nidan', { method: 'POST', body: form })
   },
   curriculum: () => request('/api/curriculum'),
-  topicPack: (topicId, language) => request('/api/topic', json({ topic_id: topicId, language })),
+  // AI study pack; 55 s stopwatch (server budget is 50 s, Vercel hard cap 60 s).
+  topicPack: (topicId, language, refresh = false) =>
+    request('/api/topic', json({ topic_id: topicId, language, refresh }), 55000),
+  // Instant pack from the syllabus key points + auto quiz (no AI) — used when the AI times out.
+  offlinePack: (topicId, language) => request('/api/topic', json({ topic_id: topicId, language, offline: true }), 15000),
   askDoubt: (lessonId, question, language) =>
     request('/api/doubt', json({ lesson_id: lessonId, question, language })),
   // Teacher PIN (if the school set one) travels in a header, never in the URL.
