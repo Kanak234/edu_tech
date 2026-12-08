@@ -62,9 +62,11 @@ if [[ -n "${NEMOTRON_API_KEY:-}" ]]; then
   ENV_VARS="$ENV_VARS,NEMOTRON_MODEL=${NEMOTRON_MODEL:-nvidia/nemotron-3-ultra-550b-a55b}"
 fi
 
+# COST GUARD: 0 instances when idle (= ₹0), at most 2 when busy, 512 MiB each — a hackathon demo
+# stays inside Cloud Run's free tier (2M requests + 180k vCPU-s + 360k GiB-s per month).
 echo "==> Building and deploying to Cloud Run ($REGION)"
 gcloud run deploy "$SERVICE" --source . --region "$REGION" --allow-unauthenticated \
-  --memory 1Gi --cpu 1 --timeout 300 --min-instances 0 --max-instances 3 \
+  --memory 512Mi --cpu 1 --timeout 300 --min-instances 0 --max-instances 2 \
   --set-env-vars "$ENV_VARS" "${SECRET_FLAG[@]}"
 
 URL="$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')"

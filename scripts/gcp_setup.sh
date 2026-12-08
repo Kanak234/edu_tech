@@ -28,6 +28,16 @@ if [ "$(gcloud billing projects describe "$PROJECT" --format='value(billingEnabl
   gcloud billing projects link "$PROJECT" --billing-account="$BILL"
 fi
 
+echo "==> Budget alert: email at 50% and 100% of INR 10 (Google budgets alert, they don't hard-stop)"
+BILL_ID="$(gcloud billing projects describe "$PROJECT" --format='value(billingAccountName)' | sed 's#billingAccounts/##')"
+gcloud services enable billingbudgets.googleapis.com >/dev/null
+if ! gcloud billing budgets list --billing-account="$BILL_ID" --format='value(displayName)' 2>/dev/null | grep -qx 'vidya-10-rupees'; then
+  gcloud billing budgets create --billing-account="$BILL_ID" --display-name='vidya-10-rupees' \
+    --budget-amount=10INR --filter-projects="projects/$PROJECT" \
+    --threshold-rule=percent=0.5 --threshold-rule=percent=1.0 \
+    || echo "   (budget not created automatically — make it in Console > Billing > Budgets & alerts)"
+fi
+
 echo "==> 5/7 Code"
 cd "$HOME"
 [ -d edu_tech ] || git clone https://github.com/Kanak234/edu_tech.git
