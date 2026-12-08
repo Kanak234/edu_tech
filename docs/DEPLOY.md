@@ -59,6 +59,6 @@ Gemini does all the work. If a **text-only** Gemini call fails (quota/limit/outa
 
 ## Firestore / Firebase checklist (Cloud Run)
 1. `deploy.sh` creates the Firestore database (Native mode, Mumbai `asia-south1`) and gives the Cloud Run service account the `datastore.user` role — nothing else is needed for the app to save data.
-2. **Security rules:** open Firebase console → *Add project* → choose the same Google Cloud project → Firestore Database → **Rules** → paste `firestore.rules` from this repo (deny all) → **Publish**. The server still works (service accounts bypass rules); browsers get no direct access.
+2. **Security rules:** from the terminal: `npx -y firebase-tools@latest projects:addfirebase <PROJECT_ID>` then `npx -y firebase-tools@latest deploy --only firestore:rules --project <PROJECT_ID>` (uses `firebase.json` + `firestore.rules`). Or by hand: open Firebase console → *Add project* → choose the same Google Cloud project → Firestore Database → **Rules** → paste `firestore.rules` from this repo (deny all) → **Publish**. The server still works (service accounts bypass rules); browsers get no direct access.
 3. Collections used: `lessons` (topic study packs), `nidan_reports` (worksheet diagnoses, auto-deleted after `REPORT_RETENTION_DAYS`), `regions` (Time Map summaries). No index is needed (only single-field `created_at` sorting).
 4. Do **not** add Firebase web config / keys to the frontend — VIDYA never talks to Firestore from the browser.
