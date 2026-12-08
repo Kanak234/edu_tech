@@ -33,7 +33,7 @@ for ROLE in roles/aiplatform.user roles/datastore.user; do
     --condition=None >/dev/null
 done
 
-# Optional: TEACHER_PIN=1234 bash deploy.sh <ID>  -> protects the NIDAN dashboard.
+# TEACHER_PIN=<6+ chars> bash deploy.sh <ID>  -> unlocks the NIDAN teacher dashboard (locked without it).
 ENV_VARS="TEACHER_PIN=${TEACHER_PIN:-},FIRESTORE_ENABLED=true,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,GOOGLE_CLOUD_LOCATION=$AI_LOCATION,GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.8-flash}"
 if [[ -n "${GEMINI_API_KEY:-}" ]]; then
   # Key goes to Secret Manager — never into the code or the image.
@@ -58,7 +58,8 @@ if [[ -n "${NEMOTRON_API_KEY:-}" ]]; then
     --role=roles/secretmanager.secretAccessor >/dev/null
   if [[ ${#SECRET_FLAG[@]} -gt 0 ]]; then SECRET_FLAG=(--set-secrets "GEMINI_API_KEY=gemini-api-key:latest,NEMOTRON_API_KEY=nemotron-api-key:latest")
   else SECRET_FLAG=(--set-secrets "NEMOTRON_API_KEY=nemotron-api-key:latest"); fi
-  [[ -n "${NEMOTRON_MODEL:-}" ]] && ENV_VARS="$ENV_VARS,NEMOTRON_MODEL=$NEMOTRON_MODEL"
+  # Same backup model that is verified working on the Vercel deploy (override with NEMOTRON_MODEL=...)
+  ENV_VARS="$ENV_VARS,NEMOTRON_MODEL=${NEMOTRON_MODEL:-nvidia/nemotron-3-ultra-550b-a55b}"
 fi
 
 echo "==> Building and deploying to Cloud Run ($REGION)"
