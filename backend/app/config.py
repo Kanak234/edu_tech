@@ -111,6 +111,9 @@ class Settings:
     nemotron_model: str = field(
         default_factory=lambda: os.getenv("NEMOTRON_MODEL", "nvidia/llama-3.3-nemotron-super-49b-v1").strip()
     )
+    # Gemma 4 = Google's OPEN model, served by the same Gemini API key (2nd fallback, reads photos too).
+    gemma_models: tuple = field(default_factory=lambda: tuple(
+        m.strip() for m in os.getenv("GEMMA_MODELS", "gemma-4-26b-a4b-it,gemma-4-31b-it").split(",") if m.strip()))
     # Seconds to wait for the backup. Kept under Vercel's 60 s cap so a slow answer becomes a clean
     # fallback (offline pack / clear error) instead of a 504 "timed out" page.
     nemotron_timeout: float = field(default_factory=lambda: float(os.getenv("NEMOTRON_TIMEOUT", "45")))

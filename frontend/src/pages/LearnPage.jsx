@@ -44,7 +44,7 @@ function AskBox({ topic, language }) {
         <div className="doubt-answer">
           <p className="answer-text">{ans.answer}</p>
           {ans.follow_up && <p className="small"><strong>{t('learn.check')}</strong> {ans.follow_up}</p>}
-          <span className="chip">{['demo', 'offline'].includes(ans.source) ? 'From chapter notes' : ans.source?.startsWith('nemotron') ? 'AI answer (Nemotron backup)' : 'AI answer (Gemini)'}</span>
+          <span className="chip">{['demo', 'offline'].includes(ans.source) ? 'From chapter notes' : ans.source?.startsWith('nemotron') ? 'AI answer (Nemotron backup)' : ans.source?.startsWith('gemma') ? 'AI answer (Gemma, Google open model)' : 'AI answer (Gemini)'}</span>
         </div>
       )}
     </form>

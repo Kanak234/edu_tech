@@ -38,7 +38,7 @@ export default function SimQuiz({ templateId, params, title, onClose }) {
       {done ? (
         <>
           <p className="quiz-score"><strong>{score}/{questions.length}</strong> correct {score === questions.length ? '🎉' : ''}</p>
-          <p className="muted small">{score < questions.length ? 'Wrong answers were added to "Revise" — they will come back tomorrow.' : 'Change a slider and try again for new numbers.'}</p>
+          <p className="muted small">{score < questions.length ? 'Read the explanations, change a slider and try again.' : 'Change a slider and try again for new numbers.'}</p>
           <button className="btn btn-primary btn-small" onClick={onClose}>Done</button>
         </>
       ) : (

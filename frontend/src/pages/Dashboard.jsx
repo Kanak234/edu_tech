@@ -148,6 +148,7 @@ function AiCheck({ pin }) {
       {res?.live && (
         <ul className="small">
           {Object.entries(res.live.gemini || {}).map(([m, v]) => <li key={m}><b>{m}</b>: {v}</li>)}
+          {Object.entries(res.live.gemma || {}).map(([m, v]) => <li key={m}><b>{m}</b>: {v}</li>)}
           {typeof res.live.nemotron === 'string'
             ? <li><b>Nemotron</b>: {res.live.nemotron}</li>
             : Object.entries(res.live.nemotron || {}).map(([m, v]) => <li key={m}><b>{m.split('/').pop()}</b>: {v}</li>)}

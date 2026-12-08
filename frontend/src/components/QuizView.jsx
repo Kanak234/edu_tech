@@ -66,7 +66,7 @@ export default function QuizView({ lesson }) {
     <div className="quiz">
       {!submitted && (
         <p className="muted small">
-          Tip: mark <strong>Tukka</strong> if you are guessing — lucky guesses are sent to revision.
+          Tip: mark <strong>Tukka</strong> if you are guessing — lucky guesses don't count as learnt.
           Keys: <kbd>1</kbd>–<kbd>4</kbd> choose · <kbd>G</kbd> tukka · <kbd>Enter</kbd> submit
         </p>
       )}
@@ -74,10 +74,10 @@ export default function QuizView({ lesson }) {
         <div className={`score card ${score === questions.length && !luckyGuesses ? 'score-perfect' : ''}`}>
           <strong>{score} / {questions.length}</strong>
           <span>
-            {luckyGuesses > 0 && <>⚠️ {luckyGuesses} of these were tukka — added to revision. </>}
+            {luckyGuesses > 0 && <>⚠️ {luckyGuesses} of these were tukka — read their explanations again. </>}
             {score === questions.length && !luckyGuesses ? 'Perfect, and you were sure! 🎉'
-              : score >= questions.length / 2 ? 'Good — wrong and tukka answers will come back for revision.'
-                : 'Rewatch the marked parts and try again.'}
+              : score >= questions.length / 2 ? 'Good — read the explanations of the wrong and tukka ones once more.'
+                : 'Read the notes for the wrong ones and try again.'}
           </span>
           <button className="btn btn-ghost" onClick={retry}>Retry</button>
         </div>

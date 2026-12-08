@@ -1,7 +1,7 @@
 // Home.jsx — the simple start screen. ONE question: "What do you want to do?"
 // WHY: testers got lost in 7 nav tabs. Here each big tile says in plain words what it does
 // and where it goes, so a first-time student (or a judge) knows where to tap in 5 seconds.
-// FLOW: tile -> its page (Class 6–12, 3D Lab, Time Map, Revision, Teacher).
+// FLOW: tile -> its page (Class 6–12, 3D Lab, Time Map, Teacher).
 import { Link } from 'react-router-dom'
 import { useUiLang } from '../i18n.js'
 
@@ -14,8 +14,6 @@ const TILES = [
     text: '20 experiments — move sliders and see physics, chemistry, biology live.' },
   { to: '/map', k: 'map', icon: '🗺️', title: 'Time Map', hi: 'Itihaas ka naksha',
     text: 'See how the world map looked in any year — for History & Geography.' },
-  { to: '/progress', k: 'progress', icon: '🔁', title: 'Revise my mistakes', hi: 'Galat sawaal dobara',
-    text: 'Questions you got wrong come back after 1, 3, 7, 14 and 21 days.' },
   { to: '/nidan', k: 'nidan', icon: '👩‍🏫', title: 'For teachers', hi: 'Copy ki photo → galti ka kaaran',
     text: 'Photo of a worksheet → why the child is making that mistake + practice.' },
 ]

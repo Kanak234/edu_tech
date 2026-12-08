@@ -25,7 +25,7 @@ const SESSION_KEY = 'vidya.lastLesson'
 // Honest label of WHO produced this study pack (Gemini primary, Nemotron backup, or sample).
 export function sourceLabel(source = '') {
   if (source === 'demo') return 'Sample data'
-  const model = source.startsWith('nemotron') ? 'Nemotron (backup)' : 'Gemini'
+  const model = source.startsWith('nemotron') ? 'Nemotron (backup)' : source.startsWith('gemma') ? 'Gemma 4 (Google open model)' : 'Gemini'
   const via = source.endsWith('vision') ? 'photo' : 'syllabus topic'
   return `${model} · ${via}`
 }

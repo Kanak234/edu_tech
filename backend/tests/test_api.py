@@ -228,11 +228,15 @@ def test_nemotron_backup_only_for_text_and_labelled(monkeypatch):
         seen.append(prompt[:20])
         return FAKE_LECTURE
 
+    def gemma_down(parts, schema, temperature):
+        raise gemini.GeminiError("gemma 404")
+
     monkeypatch.setattr(gemini, "_gemini_json", gemini_down)
+    monkeypatch.setattr(gemini, "_gemma_json", gemma_down)
     monkeypatch.setattr(gemini, "_nemotron_json", fake_nemotron)
     object.__setattr__(settings, "nemotron_api_key", "nv-test")
     try:
-        # Text-only study pack -> Nemotron answers, and the source says so honestly.
+        # Gemini AND Gemma down, text-only study pack -> Nemotron answers, labelled honestly.
         r = client.post("/api/topic", json={"topic_id": TOPIC, "refresh": True})
         assert r.status_code == 200, r.text
         assert r.json()["source"] == "nemotron-topic"
@@ -390,3 +394,25 @@ def test_old_reports_are_deleted_after_retention():
     store.put(nidan.COLLECTION, "oldone", {"id": "oldone", "student": "X", "created_at": _t.time() - 400 * 86400})
     ids = [r["id"] for r in nidan.list_reports()]
     assert "oldone" not in ids and store.get(nidan.COLLECTION, "oldone") is None
+
+
+def test_gemma_is_second_choice_and_handles_photos(monkeypatch):
+    # Gemini down -> Gemma 4 (Google open model) answers, even for a photo (NIDAN); Nemotron not used.
+    monkeypatch.setattr(gemini, "_gemini_json", lambda p, s, t: (_ for _ in ()).throw(gemini.GeminiError("429 quota")))
+    monkeypatch.setattr(gemini, "_gemma_json", lambda p, s, t: {"answer": "ok"})
+    monkeypatch.setattr(gemini, "_nemotron_json", lambda *a: (_ for _ in ()).throw(AssertionError("must not be used")))
+    out = gemini.generate_json([b"photo-bytes", "prompt"], object)
+    assert out["_provider"] == "gemma" and out["answer"] == "ok"
+
+
+def test_gemma_parses_json_from_text(monkeypatch):
+    import types as _types
+    from app.schemas import DoubtAI
+
+    class FakeModels:
+        def generate_content(self, model, contents, config):
+            return _types.SimpleNamespace(text='```json\n{"answer": "Speed + direction", "timestamp_sec": -1, "follow_up": ""}\n```')
+
+    monkeypatch.setattr(gemini, "_client", lambda: _types.SimpleNamespace(models=FakeModels()))
+    out = gemini._gemma_json(["What is velocity?"], DoubtAI, 0.2)
+    assert out["answer"] == "Speed + direction"

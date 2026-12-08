@@ -55,6 +55,10 @@ Known gaps are listed honestly in [docs/GAPS.md](docs/GAPS.md).
 |---|---|
 | ![BST](docs/screenshots/lab_bst.png) | ![NIDAN](docs/screenshots/nidan.png) |
 
+### v1.6 — Gemma 4 + simpler app (8 Dec 2026)
+- **AI chain is now all-Google first:** Gemini 3.8 Flash → (if busy) **Gemma 4**, Google's open model, on the same API key — it also reads worksheet photos → (last) NVIDIA Nemotron for text. Every answer says which model wrote it.
+- The **Revise** section was removed to keep the app simple (quizzes still explain every wrong answer).
+
 ### v1.5 — more labs, official India map, security fixes (6 Dec 2026)
 - **Security (from Kaushal's security report):** teacher dashboard now *fails closed* (locked until a TEACHER_PIN of 6+ characters is set); public `/api/health` shows only on/off flags, the deep AI check is teacher-only; NIDAN uploads checked by real file signature; reports auto-deleted after 90 days (`REPORT_RETENTION_DAYS`); Content-Security-Policy on API and static site; rate limit no longer trusts a spoofable IP header; voice input allowed by Permissions-Policy; CI runs tests + pip-audit/npm audit on every push.
 - 6 new 3D labs: AC generator, transformer, Periodic Table reactions, electrolysis, mitosis & meiosis, human heart.

@@ -45,7 +45,7 @@ export default function DoubtBox({ lesson }) {
           <p className="answer-text">{it.answer}</p>
           <div className="row">
             {['demo', 'offline'].includes(it.source) ? <span className="chip chip-warn">From chapter notes</span>
-              : <span className="chip">{it.source?.startsWith('nemotron') ? 'AI answer (Nemotron backup)' : 'AI answer (Gemini)'}</span>}
+              : <span className="chip">{it.source?.startsWith('nemotron') ? 'AI answer (Nemotron backup)' : it.source?.startsWith('gemma') ? 'AI answer (Gemma, Google open model)' : 'AI answer (Gemini)'}</span>}
           </div>
           {it.follow_up && <p className="small"><strong>Check yourself:</strong> {it.follow_up}</p>}
         </div>

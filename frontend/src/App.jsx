@@ -2,7 +2,7 @@
 // footer, consent notice, and the list of routes (which URL shows which page).
 // Heavy pages (3D) are lazy-loaded so the home page opens fast on slow internet.
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { NavLink, Route, Routes, Link } from 'react-router-dom'
+import { NavLink, Route, Routes, Link, Navigate } from 'react-router-dom'
 import { api } from './api.js'
 import { giveConsent, hasConsent } from './progress.js'
 import { isLowData, setLowData } from './settings.js'
@@ -14,7 +14,6 @@ import { Privacy, Terms } from './pages/Legal.jsx'
 const LessonPage = lazy(() => import('./pages/LessonPage.jsx'))
 const NidanPage = lazy(() => import('./pages/NidanPage.jsx'))
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
-const ProgressPage = lazy(() => import('./pages/ProgressPage.jsx'))
 const LabPage = lazy(() => import('./pages/LabPage.jsx'))
 const LearnPage = lazy(() => import('./pages/LearnPage.jsx'))
 const MapPage = lazy(() => import('./pages/MapPage.jsx'))
@@ -96,7 +95,6 @@ export default function App() {
           <NavLink to="/learn">{t('nav.study')}</NavLink>
           <NavLink to="/lab">{t('nav.lab')}</NavLink>
           <NavLink to="/map">{t('nav.map')}</NavLink>
-          <NavLink to="/progress">{t('nav.revise')}</NavLink>
           <NavLink to="/nidan">{t('nav.teacher')}</NavLink>
         </nav>
         <LangToggle />
@@ -114,7 +112,8 @@ export default function App() {
             <Route path="/map" element={<MapPage />} />
             <Route path="/nidan" element={<NidanPage />} />
             <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/progress" element={<ProgressPage />} />
+            {/* Revise section removed (Dec 2026) — old links land on Home */}
+            <Route path="/progress" element={<Navigate to="/" replace />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="*" element={<NotFound />} />

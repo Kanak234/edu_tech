@@ -66,23 +66,55 @@ def _parse_json(text: str) -> dict[str, Any]:
 
 def generate_json(parts: list[Any], schema: type, *, temperature: float = 0.3) -> dict[str, Any]:
     """
-    Send `parts` (text / image) to Gemini and get back a dict that follows
-    `schema`. If Gemini fails and the request is TEXT-ONLY, retry once with Nemotron.
-    The returned dict has "_provider" = "gemini" | "nemotron".
+    Send `parts` (text / image) to the AI and get back a dict that follows `schema`.
+    Order (each step only if the one before failed):
+      1. Gemini (3.8 Flash → 3.6 Flash → Flash-Lite …)        — best quality
+      2. Gemma 4 (Google's OPEN model, same API key)          — text AND photos, free tier
+      3. Nemotron (NVIDIA, text only)                          — last backup
+    The returned dict has "_provider" = "gemini" | "gemma" | "nemotron" (shown honestly in the UI).
     """
+    errors = []
     try:
         return {**_gemini_json(parts, schema, temperature), "_provider": "gemini"}
     except GeminiError as gem_err:
-        text_only = all(isinstance(p, str) for p in parts)
-        if not (text_only and settings.nemotron_configured):
-            raise
-        log.warning("Gemini failed (%s) — using Nemotron backup", gem_err)
+        errors.append(f"Gemini: {_short(gem_err)}")
+        log.warning("Gemini failed (%s) — trying Gemma", gem_err)
+    if settings.gemma_models and settings.gemini_configured:
+        try:
+            return {**_gemma_json(parts, schema, temperature), "_provider": "gemma"}
+        except GeminiError as gemma_err:
+            errors.append(f"Gemma: {_short(gemma_err)}")
+            log.warning("Gemma failed (%s)", gemma_err)
+    text_only = all(isinstance(p, str) for p in parts)
+    if text_only and settings.nemotron_configured:
         try:
             return {**_nemotron_json("\n\n".join(parts), schema, temperature), "_provider": "nemotron"}
         except GeminiError as nem_err:
-            # Report BOTH reasons — otherwise the user only sees "Nemotron timed out" and never
-            # learns that the real problem was Gemini (quota / key).
-            raise GeminiError(f"Gemini: {_short(gem_err)} | Nemotron: {_short(nem_err)}") from nem_err
+            errors.append(f"Nemotron: {_short(nem_err)}")
+    # Report EVERY reason — otherwise the user only sees the last one and never learns the real cause.
+    raise GeminiError(" | ".join(errors))
+
+
+def _gemma_json(parts: list[Any], schema: type, temperature: float) -> dict[str, Any]:
+    """Gemma 4 through the Gemini API. Gemma has no strict JSON mode, so (like Nemotron) we put the
+    JSON Schema in the prompt, then parse + validate the reply with the same Pydantic schema."""
+    from google.genai import types
+
+    instr = ("Reply with ONE valid JSON object only — no markdown, no explanations — that matches this "
+             "JSON Schema:\n" + json.dumps(schema.model_json_schema()))
+    last = None
+    for model in settings.gemma_models:
+        try:
+            resp = _client().models.generate_content(
+                model=model, contents=[*parts, instr],
+                config=types.GenerateContentConfig(temperature=temperature),
+            )
+            data = _parse_json(re.sub(r"<think>.*?</think>", "", resp.text or "", flags=re.S))
+            return schema.model_validate(data).model_dump()
+        except Exception as exc:  # model missing / quota / bad JSON → next Gemma model
+            last = exc
+            log.warning("Gemma %s failed: %s", model, exc)
+    raise GeminiError(f"Gemma failed: {last}")
 
 
 def _short(err: Exception) -> str:
@@ -184,6 +216,14 @@ def ping() -> dict[str, Any]:
         except Exception as exc:
             gem[model] = short_reason(exc)
     out["gemini"] = gem
+    gm: dict[str, str] = {}
+    for model in settings.gemma_models:
+        try:
+            _client().models.generate_content(model=model, contents=["Reply with: ok"])
+            gm[model] = "ok"
+        except Exception as exc:
+            gm[model] = short_reason(exc)
+    out["gemma"] = gm
     if not settings.nemotron_configured:
         out["nemotron"] = "not configured"
         return out
