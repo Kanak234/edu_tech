@@ -20,6 +20,11 @@ KEY="$HOME/vidya-firebase-key.json"
 
 say() { printf '\n\033[1;36m▶ %s\033[0m\n' "$*"; }
 
+# `bash <(curl …)` does not read ~/.bashrc, so gcloud's folder is not on PATH yet → add it ourselves.
+[ -f "$HOME/google-cloud-sdk/path.bash.inc" ] && source "$HOME/google-cloud-sdk/path.bash.inc"
+for d in "$HOME/google-cloud-sdk/bin" /usr/lib/google-cloud-sdk/bin /snap/bin; do
+  [ -x "$d/gcloud" ] && export PATH="$d:$PATH"
+done
 command -v gcloud >/dev/null || { echo "gcloud not found — run scripts/gcp_setup.sh first (it installs gcloud)."; exit 1; }
 gcloud auth list --filter=status:ACTIVE --format='value(account)' | grep -q . || gcloud auth login
 
