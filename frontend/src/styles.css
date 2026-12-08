@@ -414,3 +414,15 @@ kbd { font-family: inherit; font-size: 0.75rem; padding: 0.05rem 0.4rem; border:
 @media (max-width: 600px) { .pt-cell b { font-size: .7rem; } .pt-cell small { display: none; } .pt-cell { min-width: 18px; } }
 .pick-card { border: 1px solid #facc15; }
 .pick-card h4 { margin: 0; font-size: 1.1rem; }
+
+/* ---- Revise page v1.6 ---- */
+.streak { font-size: .85rem; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(251,146,60,.18); color: #fdba74; }
+.plan-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.plan-strip span { padding: 6px 10px; border-radius: 10px; background: rgba(127,127,127,.12); font-size: .85rem; }
+.deck-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
+.deck-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 8px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+.deck-q { flex: 1 1 260px; min-width: 0; }
+.deck-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.boxes { display: inline-flex; gap: 3px; }
+.boxes i { width: 9px; height: 9px; border-radius: 50%; background: rgba(127,127,127,.35); }
+.boxes i.on { background: #22c55e; }
