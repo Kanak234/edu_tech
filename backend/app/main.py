@@ -34,7 +34,7 @@ from . import curriculum, lecture, nidan
 from .config import settings
 from .schemas import DoubtRequest, RegionRequest, TopicRequest
 from .simulations import catalog_for_client
-from .storage import FirestoreStore, get_store
+from .storage import FirestoreStore, SafeStore, get_store
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("vidya")
@@ -134,9 +134,13 @@ def health(request: Request, deep: bool = False, x_teacher_pin: str | None = Hea
             "ai_backend": "vertex-ai" if settings.use_vertex else ("gemini-api" if settings.gemini_api_key else "none"),
             "model": settings.gemini_model,
             "backup_model": settings.nemotron_model if settings.nemotron_configured else None,
-            "storage": "firestore" if isinstance(store, FirestoreStore) else "file",
             "live": gemini.ping(),
         })
+        # Storage: real write+read test when Firestore is configured; "file" = temporary Vercel disk.
+        if isinstance(store, SafeStore):
+            info.update(store.check())
+        else:
+            info["storage"] = "firestore" if isinstance(store, FirestoreStore) else "file (temporary — Firebase key not set)"
     return info
 
 

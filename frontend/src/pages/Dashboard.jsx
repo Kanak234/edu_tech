@@ -152,7 +152,11 @@ function AiCheck({ pin }) {
           {typeof res.live.nemotron === 'string'
             ? <li><b>Nemotron</b>: {res.live.nemotron}</li>
             : Object.entries(res.live.nemotron || {}).map(([m, v]) => <li key={m}><b>{m.split('/').pop()}</b>: {v}</li>)}
-          <li className="muted">storage: {res.storage}</li>
+          {/* Firebase status in plain words: green = reports are saved for good in Firestore */}
+          <li className={res.storage === 'firestore' ? 'ok' : 'bad'}>
+            {res.storage === 'firestore' ? '🔥 Firebase (Firestore): connected — reports are saved' : `⚠️ Storage: ${res.storage}`}
+          </li>
+          {res.storage_error && <li className="muted small">Firebase error: {res.storage_error}</li>}
         </ul>
       )}
     </details>

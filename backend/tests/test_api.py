@@ -468,3 +468,20 @@ def test_firebase_key_env_parsing(monkeypatch):
     assert settings.firebase_service_account["type"] == "service_account"
     monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT", "garbage")
     assert settings.firebase_service_account is None
+
+
+def test_safe_store_falls_back_when_firestore_breaks(tmp_path):
+    # Firestore throws on every call → data still saved/read via files, error remembered for 🩺 check.
+    from app.storage import FileStore, SafeStore
+
+    class Broken:
+        def __getattr__(self, name):
+            def boom(*a):
+                raise RuntimeError("PERMISSION_DENIED")
+            return boom
+
+    s = SafeStore(Broken(), FileStore(tmp_path))
+    s.put("nidan_reports", "r1", {"id": "r1", "created_at": 1})
+    assert s.get("nidan_reports", "r1")["id"] == "r1"
+    assert "PERMISSION_DENIED" in s.last_error
+    assert s.check()["storage"].startswith("file")

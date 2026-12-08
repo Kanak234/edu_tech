@@ -131,14 +131,62 @@ class FirestoreStore:
         return False
 
 
+class SafeStore:
+    """
+    Firestore first, local files as a safety net — for EVERY call, not only at startup.
+    WHY: a Firestore problem (wrong key, API off, network, quota) used to raise an error in the middle
+    of a request → NIDAN returned nothing at all. Now the error is logged, remembered in `last_error`
+    (shown in the teacher's 🩺 check), and the same call is done on the file store instead.
+    """
+
+    def __init__(self, primary: FirestoreStore, fallback: FileStore):
+        self.primary, self.fallback = primary, fallback
+        self.last_error: str | None = None
+        self.ok_calls = 0
+
+    def _run(self, name, *args):
+        try:
+            out = getattr(self.primary, name)(*args)
+            self.ok_calls += 1
+            self.last_error = None
+            return out
+        except Exception as exc:  # noqa: BLE001 — any Firestore failure → files, never a broken page
+            self.last_error = f"{type(exc).__name__}: {str(exc)[:160]}"
+            log.warning("Firestore %s failed (%s) — using local files", name, exc)
+            return getattr(self.fallback, name)(*args)
+
+    def get(self, collection, key):
+        return self._run("get", collection, key)
+
+    def put(self, collection, key, value):
+        return self._run("put", collection, key, value)
+
+    def list(self, collection, limit=50):
+        return self._run("list", collection, limit)
+
+    def delete(self, collection, key):
+        return self._run("delete", collection, key)
+
+    def check(self) -> dict:
+        """Tiny real write + read (teacher 🩺 check) → proves Firestore really works with this key."""
+        try:
+            self.primary.put("_health", "ping", {"created_at": __import__("time").time()})
+            ok = self.primary.get("_health", "ping") is not None
+            self.last_error = None if ok else "read-back failed"
+            return {"storage": "firestore" if ok else "file (firestore read failed)", "storage_error": self.last_error}
+        except Exception as exc:  # noqa: BLE001
+            self.last_error = f"{type(exc).__name__}: {str(exc)[:160]}"
+            return {"storage": "file (firestore failed)", "storage_error": self.last_error}
+
+
 @lru_cache(maxsize=1)
 def get_store() -> Store:
     """Pick the backend once at startup. Firestore problems fall back to files (worst-case safety)."""
     sa_info = settings.firebase_service_account
     if settings.firestore_enabled or sa_info:
         try:
-            store = FirestoreStore(settings.gcp_project, sa_info)
-            log.info("Using Firestore storage")
+            store = SafeStore(FirestoreStore(settings.gcp_project, sa_info), FileStore(settings.data_dir))
+            log.info("Using Firestore storage (files as safety net)")
             return store
         except Exception as exc:
             log.warning("Firestore unavailable (%s) — falling back to local files", exc)

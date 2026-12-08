@@ -16,6 +16,7 @@ normalize -> saved as a report -> teacher dashboard reads list_reports().
 
 from __future__ import annotations
 
+import logging
 import time
 import uuid
 from typing import Any
@@ -24,6 +25,8 @@ from . import demo_data, gemini
 from .config import settings
 from .schemas import NidanAI
 from .storage import get_store
+
+log = logging.getLogger("vidya.nidan")
 
 COLLECTION = "nidan_reports"
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
@@ -128,7 +131,11 @@ def diagnose(image: bytes, mime_type: str, *, student: str = "", grade: str = ""
     report.update({"id": uuid.uuid4().hex[:12], "student": student, "grade": str(grade)[:10],
                    "subject": subject, "source": source, "created_at": time.time()})
     if source != "demo":  # demo reports are not saved, so the dashboard only shows real diagnoses
-        get_store().put(COLLECTION, report["id"], report)
+        try:
+            get_store().put(COLLECTION, report["id"], report)
+        except Exception as exc:  # saving must NEVER hide the diagnosis from the student
+            log.warning("Could not save NIDAN report: %s", exc)
+            report["notice"] = "Report shown but not saved to the teacher dashboard (storage problem)."
     return report
 
 
