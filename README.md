@@ -55,6 +55,14 @@ Known gaps are listed honestly in [docs/GAPS.md](docs/GAPS.md).
 |---|---|
 | ![BST](docs/screenshots/lab_bst.png) | ![NIDAN](docs/screenshots/nidan.png) |
 
+### v1.8 — Students in Firebase (9 Dec 2026)
+- **Students using VIDYA** (Teacher dashboard): count, active today, chapters opened, quizzes, average score — saved in
+  Google Firestore. Optional "Join your class" card (first name + class) on the Study page; otherwise anonymous id.
+  Sent only after the notice is accepted; auto-deleted after 90 days. "Show sample students" adds clearly
+  labelled sample rows for the demo (real count shown separately).
+- **Firestore safety net**: any Firestore error falls back to files; 🩺 check does a real write+read and says
+  "🔥 Firebase connected" or shows the exact error.
+
 ### v1.7 — No more 504 on "Read notes + quiz" (8 Dec 2026)
 - **Time budget for AI**: one 50 s clock per request (Vercel cuts at 60 s). Gemini's first model gets max 25 s,
   every later step only the time left; steps are skipped when < 8 s remain → clean offline answer, never a 504 page.

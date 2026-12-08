@@ -10,7 +10,8 @@ export function Privacy() {
         <li><strong>Topic study packs</strong> (notes, quiz) generated for a syllabus chapter are cached on our server so they open instantly next time. They contain no personal data.</li>
         <li><strong>Worksheet photos (NIDAN)</strong> are sent to Google Gemini for analysis and are <strong>not stored</strong> by us. The resulting report (answers, mistake types, the first name / roll number you typed, class) is stored so the teacher dashboard can show it. Teachers can delete any report.</li>
         <li><strong>Doubts</strong> you type or speak are sent to Google Gemini (or NVIDIA Nemotron as backup) to get an answer and are not stored by us. Voice is turned into text by your own browser.</li>
-        <li><strong>Quiz progress, revision cards and settings</strong> (low-data mode) are stored only in your browser (localStorage). They never leave your device.</li>
+        <li><strong>Study activity (for your teacher)</strong> — after you tap "OK" on the notice, we save a random device id (no phone, email or login), which chapters you opened, and your quiz scores, in Google Firestore (Mumbai). Your <strong>first name / roll no and class</strong> are saved only if you type them in "Join your class". Only the teacher (with the PIN) can see this. It is deleted automatically after 90 days. Ask your teacher to delete it earlier.</li>
+        <li><strong>Settings and practice cards</strong> are stored only in your browser (localStorage).</li>
       </ul>
       <h2>What we do not do</h2>
       <ul>

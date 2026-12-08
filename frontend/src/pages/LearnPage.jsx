@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
+import JoinCard from '../components/JoinCard.jsx'
 import MicButton from '../components/MicButton.jsx'
 import { useUiLang } from '../i18n.js'
 
@@ -102,6 +103,8 @@ export default function LearnPage() {
         <li><b>2</b><span>{tr('learn.s2')}</span></li>
         <li><b>3</b><span>{tr('learn.s3')}</span></li>
       </ol>
+
+      <JoinCard defaultClass={cls} />
 
       <div className="class-chips" role="tablist" aria-label="Class">
         {CLASSES.map((c) => (

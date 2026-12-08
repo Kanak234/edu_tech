@@ -32,7 +32,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import curriculum, lecture, nidan
 from .config import settings
-from .schemas import DoubtRequest, RegionRequest, TopicRequest
+from .schemas import ActivityRequest, DoubtRequest, RegionRequest, TopicRequest
 from .simulations import catalog_for_client
 from .storage import FirestoreStore, SafeStore, get_store
 
@@ -253,6 +253,24 @@ def delete_nidan_report(report_id: str, request: Request, x_teacher_pin: str | N
     if not nidan.delete_report(report_id):
         raise HTTPException(404, "Report not found.")
     return {"deleted": report_id}
+
+
+@app.post("/api/activity")
+def activity(body: ActivityRequest, request: Request):
+    # Student usage → Firestore (see students.py for exactly what is saved and why).
+    from . import students
+    if not students.allow(_client_ip(request)):
+        raise HTTPException(429, "Too many requests — please wait a minute.")
+    return students.record(body.sid, body.event, name=body.name, cls=body.cls, topic_id=body.topic_id,
+                           title=body.title, score=body.score, total=body.total)
+
+
+@app.get("/api/students")
+def students_overview(request: Request, sample: bool = False, x_teacher_pin: str | None = Header(default=None)):
+    # Teacher-only: how many students used VIDYA, quizzes, average score (+ optional labelled samples).
+    _check_teacher_pin(x_teacher_pin, request)
+    from . import students
+    return students.overview(include_sample=sample)
 
 
 @app.get("/robots.txt", include_in_schema=False)

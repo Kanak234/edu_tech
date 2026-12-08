@@ -426,3 +426,15 @@ kbd { font-family: inherit; font-size: 0.75rem; padding: 0.05rem 0.4rem; border:
 .boxes { display: inline-flex; gap: 3px; }
 .boxes i { width: 9px; height: 9px; border-radius: 50%; background: rgba(127,127,127,.35); }
 .boxes i.on { background: #22c55e; }
+
+/* Join your class (Study page) + Students panel (Teacher dashboard) */
+.join-card { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 1rem; }
+.join-card input, .join-card select { padding: 0.45rem 0.6rem; border-radius: 8px; border: 1px solid var(--border, #334); background: transparent; color: inherit; min-width: 0; }
+.join-card input { flex: 1 1 160px; }
+.students-panel { margin: 1.2rem 0; }
+.students-table { width: 100%; border-collapse: collapse; }
+.students-table th, .students-table td { padding: 0.5rem 0.6rem; text-align: left; border-bottom: 1px solid var(--border, #334); }
+.students-table td.ok { color: #22c55e; font-weight: 600; }
+.students-table td.bad { color: #f43f5e; font-weight: 600; }
+.students-panel .sample-toggle { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+.students-panel .sample-toggle input { width: 18px; height: 18px; margin: 0; flex: none; }

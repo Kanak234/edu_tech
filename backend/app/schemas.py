@@ -143,3 +143,15 @@ class RegionRequest(BaseModel):
     ruler: str = Field(default="", max_length=120)
     era: str = Field(max_length=20)
     era_note: str = Field(default="", max_length=400)
+
+
+class ActivityRequest(BaseModel):
+    """One student activity (no AI). sid = random id made in the browser — not a phone/email."""
+    sid: str = Field(pattern=r"^[a-z0-9]{8,40}$")
+    event: Literal["open", "quiz", "hello"]
+    name: str = Field(default="", max_length=40)
+    cls: int | None = Field(default=None, ge=1, le=12)
+    topic_id: str = Field(default="", max_length=120)
+    title: str = Field(default="", max_length=140)
+    score: int = Field(default=0, ge=0, le=50)
+    total: int = Field(default=0, ge=0, le=50)

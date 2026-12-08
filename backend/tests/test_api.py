@@ -485,3 +485,20 @@ def test_safe_store_falls_back_when_firestore_breaks(tmp_path):
     assert s.get("nidan_reports", "r1")["id"] == "r1"
     assert "PERMISSION_DENIED" in s.last_error
     assert s.check()["storage"].startswith("file")
+
+
+def test_student_activity_and_teacher_overview(teacher_pin):
+    sid = "abc12345xyz"
+    assert client.post("/api/activity", json={"sid": sid, "event": "hello", "name": "Ravi", "cls": 8}).status_code == 200
+    client.post("/api/activity", json={"sid": sid, "event": "open", "topic_id": "t1", "title": "Light"})
+    client.post("/api/activity", json={"sid": sid, "event": "quiz", "title": "Light", "score": 4, "total": 6})
+    assert client.post("/api/activity", json={"sid": "BAD id!", "event": "open"}).status_code == 422
+    assert client.get("/api/students").status_code == 401  # PIN needed
+    d = client.get("/api/students", headers=T).json()
+    me = next(s for s in d["students"] if s["id"] == sid)
+    assert me["name"] == "Ravi" and me["cls"] == 8 and me["opens"] == 1 and me["quizzes"] == 1 and me["score"] == 4
+    assert all(not s["sample"] for s in d["students"])
+    d2 = client.get("/api/students?sample=1", headers=T).json()
+    assert d2["summary"]["students"] == d["summary"]["students"] + 4
+    assert d2["summary"]["real_students"] == d["summary"]["real_students"]
+    assert all("(sample)" in s["name"] for s in d2["students"] if s["sample"])

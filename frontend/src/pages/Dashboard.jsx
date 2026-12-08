@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api.js'
+import StudentsPanel from '../components/StudentsPanel.jsx'
 import NidanReport, { prettyError } from '../components/NidanReport.jsx'
 
 export default function Dashboard() {
@@ -66,6 +67,8 @@ export default function Dashboard() {
       <p className="eyebrow">Teacher dashboard</p>
       <h1>Class learning gaps</h1>
       <AiCheck pin={pin} />
+      <StudentsPanel pin={pin} />
+      <h2 className="section-title">🩺 NIDAN worksheet diagnoses</h2>
       {reports.length === 0 ? (
         <div className="card center-card">
           <p>No diagnoses yet. Diagnose a few worksheets and the class heatmap appears here.</p>

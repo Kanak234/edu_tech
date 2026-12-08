@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { saveAttempt } from '../progress.js'
 import { addToDeck } from '../revision.js'
+import { track } from '../student.js'
 
 //  4. "Sirf galat wale": after submit, retry ONLY the wrong + tukka questions — the fastest way to fix
 //     weak spots (no time wasted on what you already know). Back to all questions with "Retry all".
@@ -37,6 +38,8 @@ export default function QuizView({ lesson }) {
       concepts: questions.map((q, i) => ({ concept: q.concept || 'General', correct: isRight(i) && !guess[i] })),
     })
     addToDeck(lesson.id, lesson.title, questions.filter((_q, i) => !isRight(i) || guess[i]))
+    // Teacher's usage view: score of this quiz round (no answers, no names unless the student joined).
+    track({ event: 'quiz', topic_id: lesson.topic?.id || '', title: lesson.topic?.title || lesson.title, score, total: questions.length })
   }
 
   // Keyboard shortcuts act on the first unanswered question (or the last one).

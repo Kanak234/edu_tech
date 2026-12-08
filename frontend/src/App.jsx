@@ -68,8 +68,9 @@ function ConsentBanner() {
   return (
     <div className="consent" role="dialog" aria-label="Storage notice">
       <p>
-        VIDYA uses no cookies or trackers. Your quiz progress is saved only in this browser. Questions and worksheet
-        photos you submit are sent to Google Gemini (NVIDIA Nemotron as backup) to answer them. <Link to="/privacy">Privacy policy</Link>
+        VIDYA uses no cookies or ad trackers. To show your teacher how the class is doing, we save which chapters you
+        open and your quiz scores (plus your first name and class only if you add them). Questions and worksheet photos
+        are sent to Google Gemini (NVIDIA Nemotron as backup) to answer them. <Link to="/privacy">Privacy policy</Link>
       </p>
       <button className="btn btn-primary" onClick={() => { giveConsent(); setShow(false) }}>
         OK, got it

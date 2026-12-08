@@ -11,6 +11,7 @@ import SimLab from '../components/SimLab.jsx'
 import Flashcards from '../components/Flashcards.jsx'
 import DoubtBox from '../components/DoubtBox.jsx'
 import ShareBar from '../components/ShareBar.jsx'
+import { track } from '../student.js'
 
 const TABS = [
   ['notes', '📝 Notes'],
@@ -65,6 +66,12 @@ export default function LessonPage() {
       setRetrying(false)
     }
   }
+
+  // Count "chapter opened" once per lesson for the teacher's usage view.
+  const lessonId = lesson?.id
+  useEffect(() => {
+    if (lessonId) track({ event: 'open', topic_id: lesson.topic?.id || '', title: lesson.topic?.title || lesson.title })
+  }, [lessonId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (lesson) {
