@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # cloudshell_deploy.sh — deploy VIDYA to Google Cloud from Google Cloud Shell:
-#   backend (FastAPI)  -> Cloud Run  "vidya" (Mumbai, asia-south1)
-#   frontend (React)   -> Firebase Hosting  (https://<project>.web.app, Google CDN)
+#   backend (FastAPI)  -> Cloud Run  "vidya-nidaan" (Mumbai, asia-south1)
+#   frontend (React)   -> Firebase Hosting site "vidya-nidaan"  (https://vidya-nidaan.web.app, Google CDN)
+#   NAMES: a Google Cloud project ID can never be renamed, so the ID stays vidya-kanak-2026, but everything
+#   people SEE is "vidya-nidaan": project display name, Cloud Run service, Firebase Hosting site + URL.
 #   /api/**            -> Firebase Hosting rewrites to Cloud Run (same URL, no CORS)
 #   data               -> Firestore (Mumbai) + firestore.rules (browsers blocked; only the server writes)
 #
@@ -16,7 +18,9 @@ set -euo pipefail
 
 PROJECT="${1:-vidya-kanak-2026}"
 REGION="asia-south1"
-SERVICE="vidya"
+SERVICE="vidya-nidaan"        # Cloud Run service name (must match firebase.json rewrites)
+SITE="vidya-nidaan"           # Firebase Hosting site → https://vidya-nidaan.web.app
+DISPLAY_NAME="vidya-nidaan"   # project name shown in the Console (the ID itself can't change)
 cd "$(dirname "$0")/.."   # repo root
 
 say() { printf '\n\033[1;36m▶ %s\033[0m\n' "$*"; }
@@ -24,6 +28,7 @@ say() { printf '\n\033[1;36m▶ %s\033[0m\n' "$*"; }
 say "1/7 Project: $PROJECT"
 gcloud config set project "$PROJECT" >/dev/null
 gcloud projects describe "$PROJECT" --format='value(projectId)' >/dev/null
+gcloud projects update "$PROJECT" --name="$DISPLAY_NAME" >/dev/null && echo "✅ Display name: $DISPLAY_NAME (ID stays $PROJECT)"
 
 say "2/7 Billing check (Cloud Run + Cloud Build need it)"
 if [ "$(gcloud billing projects describe "$PROJECT" --format='value(billingEnabled)')" != "True" ]; then
@@ -76,12 +81,17 @@ say "7/7 Firebase Hosting + Firestore rules"
 command -v firebase >/dev/null || npm i -g firebase-tools >/dev/null
 firebase login --no-localhost || true
 firebase projects:addfirebase "$PROJECT" 2>/dev/null || true   # "already exists" is fine
+# Own Hosting site name → https://vidya-nidaan.web.app (site names are global; fails if someone else has it)
+if ! firebase hosting:sites:get "$SITE" --project "$PROJECT" >/dev/null 2>&1; then
+  firebase hosting:sites:create "$SITE" --project "$PROJECT" || {
+    echo "❌ Site name '$SITE' is taken. Edit SITE in this script and \"site\" in firebase.json (e.g. vidya-nidaan-app), then run again."; exit 1; }
+fi
 firebase deploy --only hosting,firestore:rules --project "$PROJECT" --non-interactive
 
 echo
 echo "════════════════════════════════════════════════════════"
 echo "✅ VIDYA is live"
-echo "   App (Firebase Hosting): https://$PROJECT.web.app"
+echo "   App (Firebase Hosting): https://$SITE.web.app"
 echo "   API (Cloud Run):        $RUN_URL"
-echo "   Check:  curl -s https://$PROJECT.web.app/api/health"
+echo "   Check:  curl -s https://$SITE.web.app/api/health"
 echo "════════════════════════════════════════════════════════"
