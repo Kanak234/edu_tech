@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # cloudshell_deploy.sh — deploy VIDYA to Google Cloud from Google Cloud Shell:
-#   backend (FastAPI)  -> Cloud Run  "vidya-nidaan" (Mumbai, asia-south1)
-#   frontend (React)   -> Firebase Hosting site "vidya-nidaan"  (https://vidya-nidaan.web.app, Google CDN)
-#   NAMES: a Google Cloud project ID can never be renamed, so the ID stays vidya-kanak-2026, but everything
-#   people SEE is "vidya-nidaan": project display name, Cloud Run service, Firebase Hosting site + URL.
+#   backend (FastAPI)  -> Cloud Run  "vidya-nidan" (Mumbai, asia-south1)
+#   frontend (React)   -> Firebase Hosting site "vidya-nidan"  (https://vidya-nidan.web.app, Google CDN)
+#   NAMES: everything is "vidya-nidan" — project ID, project display name, Cloud Run service, Hosting site + URL.
 #   /api/**            -> Firebase Hosting rewrites to Cloud Run (same URL, no CORS)
 #   data               -> Firestore (Mumbai) + firestore.rules (browsers blocked; only the server writes)
 #
 # USAGE (in Cloud Shell, inside the cloned repo):
-#   bash scripts/cloudshell_deploy.sh vidya-kanak-2026
+#   bash scripts/cloudshell_deploy.sh vidya-nidan
 # Each step is safe to run again. Keys are typed hidden — they never appear on screen or in GitHub.
 #
 # COST GUARD: Cloud Run needs billing ON (Google asks for it even inside the free tier).
@@ -16,11 +15,11 @@
 # keep a hackathon demo at about Rs 0. A Rs 10 budget ALERT emails you at 50% / 100% (alerts do not hard-stop).
 set -euo pipefail
 
-PROJECT="${1:-vidya-kanak-2026}"
+PROJECT="${1:-vidya-nidan}"
 REGION="asia-south1"
-SERVICE="vidya-nidaan"        # Cloud Run service name (must match firebase.json rewrites)
-SITE="vidya-nidaan"           # Firebase Hosting site → https://vidya-nidaan.web.app
-DISPLAY_NAME="vidya-nidaan"   # project name shown in the Console (the ID itself can't change)
+SERVICE="vidya-nidan"        # Cloud Run service name (must match firebase.json rewrites)
+SITE="vidya-nidan"           # Firebase Hosting site → https://vidya-nidan.web.app
+DISPLAY_NAME="vidya-nidan"    # project name shown in the Console
 cd "$(dirname "$0")/.."   # repo root
 
 say() { printf '\n\033[1;36m▶ %s\033[0m\n' "$*"; }
@@ -81,10 +80,10 @@ say "7/7 Firebase Hosting + Firestore rules"
 command -v firebase >/dev/null || npm i -g firebase-tools >/dev/null
 firebase login --no-localhost || true
 firebase projects:addfirebase "$PROJECT" 2>/dev/null || true   # "already exists" is fine
-# Own Hosting site name → https://vidya-nidaan.web.app (site names are global; fails if someone else has it)
+# Own Hosting site name → https://vidya-nidan.web.app (site names are global; fails if someone else has it)
 if ! firebase hosting:sites:get "$SITE" --project "$PROJECT" >/dev/null 2>&1; then
   firebase hosting:sites:create "$SITE" --project "$PROJECT" || {
-    echo "❌ Site name '$SITE' is taken. Edit SITE in this script and \"site\" in firebase.json (e.g. vidya-nidaan-app), then run again."; exit 1; }
+    echo "❌ Site name '$SITE' is taken. Edit SITE in this script and \"site\" in firebase.json (e.g. vidya-nidan-app), then run again."; exit 1; }
 fi
 firebase deploy --only hosting,firestore:rules --project "$PROJECT" --non-interactive
 

@@ -15,7 +15,7 @@ set -euo pipefail
 PROJECT_ID="${1:?Usage: bash deploy.sh <PROJECT_ID>}"
 REGION="${REGION:-asia-south1}"          # Cloud Run region (Mumbai)
 AI_LOCATION="${AI_LOCATION:-us-central1}" # Vertex AI region with all Gemini models
-SERVICE="${SERVICE:-vidya-nidaan}"
+SERVICE="${SERVICE:-vidya-nidan}"
 
 gcloud config set project "$PROJECT_ID" >/dev/null
 echo "==> Enabling APIs"

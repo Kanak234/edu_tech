@@ -9,21 +9,21 @@
       {
         "source": "/api/**",
         "run": {
-          "serviceId": "vidya-nidaan",
+          "serviceId": "vidya-nidan",
           "region": "asia-south1"
         }
       },
       {
         "source": "/robots.txt",
         "run": {
-          "serviceId": "vidya-nidaan",
+          "serviceId": "vidya-nidan",
           "region": "asia-south1"
         }
       },
       {
         "source": "/sitemap.xml",
         "run": {
-          "serviceId": "vidya-nidaan",
+          "serviceId": "vidya-nidan",
           "region": "asia-south1"
         }
       },
@@ -90,6 +90,6 @@
         ]
       }
     ],
-    "site": "vidya-nidaan"
+    "site": "vidya-nidan"
   }
 }

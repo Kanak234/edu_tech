@@ -4,7 +4,7 @@
 # Run:  bash <(curl -sSL https://raw.githubusercontent.com/Kanak234/edu_tech/main/scripts/gcp_setup.sh) [PROJECT_ID]
 # Keys are typed by you (hidden input) and go straight to Google Secret Manager — never into code.
 set -euo pipefail
-PROJECT="${1:-vidya-edu-2026}"
+PROJECT="${1:-vidya-nidan}"
 ask() { read -r -p "$1" REPLY </dev/tty; printf '%s' "$REPLY"; }                     # visible input
 ask_secret() { read -r -s -p "$1" REPLY </dev/tty; echo >&2; printf '%s' "$REPLY"; }  # hidden input
 

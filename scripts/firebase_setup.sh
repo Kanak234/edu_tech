@@ -2,7 +2,7 @@
 # firebase_setup.sh — Firestore (free Spark plan, Rs 0) for VIDYA on Vercel, from a Linux terminal.
 #
 # WHAT IT DOES (each step is safe to run again):
-#   1. picks your Google Cloud project (default: vidya-kanak-2026)
+#   1. picks your Google Cloud project (default: vidya-nidan)
 #   2. turns on the Firestore API and creates the database in Mumbai (asia-south1)
 #   3. makes a robot account "vidya-vercel" that may ONLY read/write Firestore (role: Cloud Datastore User)
 #   4. downloads its key to ~/vidya-firebase-key.json and prints it as ONE base64 line
@@ -10,10 +10,10 @@
 #   5. (optional) links the project to Firebase + deploys firestore.rules (deny-all for browsers)
 # NO billing is needed or linked: Spark/free tier = 1 GB storage, 50k reads + 20k writes per day.
 #
-# USAGE:  bash <(curl -sSL https://raw.githubusercontent.com/Kanak234/edu_tech/main/scripts/firebase_setup.sh) vidya-kanak-2026
+# USAGE:  bash <(curl -sSL https://raw.githubusercontent.com/Kanak234/edu_tech/main/scripts/firebase_setup.sh) vidya-nidan
 set -euo pipefail
 
-PROJECT="${1:-vidya-kanak-2026}"
+PROJECT="${1:-vidya-nidan}"
 SA="vidya-vercel"
 SA_EMAIL="$SA@$PROJECT.iam.gserviceaccount.com"
 KEY="$HOME/vidya-firebase-key.json"
