@@ -85,7 +85,7 @@ if ! firebase hosting:sites:get "$SITE" --project "$PROJECT" >/dev/null 2>&1; th
   firebase hosting:sites:create "$SITE" --project "$PROJECT" || {
     echo "❌ Site name '$SITE' is taken. Edit SITE in this script and \"site\" in firebase.json (e.g. vidya-nidan-app), then run again."; exit 1; }
 fi
-firebase deploy --only hosting,firestore:rules --project "$PROJECT" --non-interactive
+firebase deploy --config firebase.cloudrun.json --only hosting,firestore:rules --project "$PROJECT" --non-interactive
 
 echo
 echo "════════════════════════════════════════════════════════"

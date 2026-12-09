@@ -41,7 +41,7 @@ log = logging.getLogger("vidya")
 
 app = FastAPI(title="VIDYA — Smart Education API", version="1.0.0")
 
-# CORS: only needed in development, when React runs on :5173 and the API on :8080.
+# CORS: the dev server (:5173) and the Firebase Hosting frontend call this API from another origin.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.cors_origins),

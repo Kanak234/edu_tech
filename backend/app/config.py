@@ -74,10 +74,14 @@ class Settings:
             os.getenv("STATIC_DIR", str(Path(__file__).resolve().parents[2] / "frontend" / "dist"))
         ).resolve()
     )
-    # Comma-separated list of origins allowed to call the API from a browser (dev server).
+    # Comma-separated list of origins allowed to call the API from a browser:
+    # the dev server + the Firebase Hosting frontend (vidya-nidan.web.app calls this Vercel API).
     cors_origins: tuple[str, ...] = field(
         default_factory=lambda: tuple(
-            o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()
+            o.strip() for o in os.getenv(
+                "CORS_ORIGINS",
+                "http://localhost:5173,https://vidya-nidan.web.app,https://vidya-nidan.firebaseapp.com",
+            ).split(",") if o.strip()
         )
     )
 

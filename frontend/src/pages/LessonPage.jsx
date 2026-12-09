@@ -3,7 +3,7 @@
 // FLOW: lesson comes from router state (just opened in Study) or GET /api/lecture/:id (shared link / offline).
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { api } from '../api.js'
+import { api, apiUrl } from '../api.js'
 import NotesView from '../components/NotesView.jsx'
 import QuizView from '../components/QuizView.jsx'
 import MindMap from '../components/MindMap.jsx'
@@ -77,7 +77,7 @@ export default function LessonPage() {
     if (lesson) {
       try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(lesson)) } catch { /* ignore */ }
       // Saved lessons: fetch once by id so the offline service worker caches it (opens without internet later).
-      if (lesson.source !== 'demo') fetch(`/api/lecture/${encodeURIComponent(lesson.id)}`).catch(() => {})
+      if (lesson.source !== 'demo') fetch(apiUrl(`/api/lecture/${encodeURIComponent(lesson.id)}`)).catch(() => {})
       return
     }
     api.getLecture(id).then(setLesson).catch((e) => setError(e.message))

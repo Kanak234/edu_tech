@@ -2,6 +2,11 @@
 // WHY one file: pages never build URLs or parse errors themselves; if an endpoint
 // changes, only this file changes. FLOW: pages -> api.js -> /api/... (main.py)
 
+// Where the API lives. Empty = same site (Vercel, Cloud Run). The Firebase Hosting build sets
+// VITE_API_BASE=https://vidya-nidan.vercel.app, because Firebase's free plan serves only the frontend.
+export const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
+export const apiUrl = (path) => API_BASE + path
+
 // Error with the HTTP status attached (0 = no network, 504 = timed out) so pages can pick a fallback.
 function fail(message, status) {
   const err = new Error(message)
@@ -15,7 +20,7 @@ async function request(path, options = {}, timeoutMs = 0) {
   const ctrl = timeoutMs ? new AbortController() : null
   const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null
   try {
-    res = await fetch(path, ctrl ? { ...options, signal: ctrl.signal } : options)
+    res = await fetch(apiUrl(path), ctrl ? { ...options, signal: ctrl.signal } : options)
   } catch (e) {
     if (e?.name === 'AbortError') throw fail('The AI took too long.', 504)
     // fetch only throws when the network itself fails (Wi-Fi down, server off).

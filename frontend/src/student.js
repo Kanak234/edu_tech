@@ -6,6 +6,7 @@
 // FLOW: LessonPage (open) / QuizView (quiz) / JoinCard (hello) -> track() -> POST /api/activity
 //       -> backend students.py -> Firestore "students" -> Teacher dashboard (GET /api/students)
 import { hasConsent } from './progress.js'
+import { apiUrl } from './api.js'
 
 const KEY = 'vidya.student.v1'
 
@@ -35,7 +36,7 @@ export function track(data) {
   const body = { sid: s.sid, name: s.name || '', ...(s.cls ? { cls: s.cls } : {}), ...data }
   if (body.title) body.title = String(body.title).slice(0, 140)
   try {
-    fetch('/api/activity', {
+    fetch(apiUrl('/api/activity'), {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true,
     }).catch(() => {})
   } catch { /* offline — skip */ }

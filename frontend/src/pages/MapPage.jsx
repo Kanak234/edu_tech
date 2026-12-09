@@ -19,6 +19,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { localInfo } from '../timemapInfo.js'
+import { apiUrl } from '../api.js'
 
 const DATA_URL = (key) => `https://raw.githubusercontent.com/aourednik/historical-basemaps/master/geojson/world_${key}.geojson`
 
@@ -100,7 +101,7 @@ export default function MapPage() {
     if (!s.name) { setInfo({ title: 'Unnamed / uninhabited', period: era.label, summary: 'No state is recorded here in the map data for this time.', india_link: '' }); return }
     setInfo(null)
     setInfoLoading(true)
-    fetch('/api/region', {
+    fetch(apiUrl('/api/region'), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: s.name, ruler: s.ruler || '', era: era.label, era_note: era.note }),
     })
