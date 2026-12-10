@@ -3,9 +3,9 @@
 //
 // WHY ROLE FIRST: the app shows different things to each: students get Study, 3D Lab, Map;
 // teachers also get NIDAN + the class dashboard.
-// RBAC: tapping "Teacher" is NOT enough. A teacher types the school's TEACHER CODE (given by the
-// school admin); the SERVER checks it and only then saves role="teacher". A student who taps
-// Teacher without the right code is refused — so students can never open the class dashboard.
+// RBAC: the SERVER saves the role. Teachers sign in with Google/email so the server can check the
+// account on every dashboard request; with the STRICT_TEACHERS add-on only emails that a teacher
+// added in "Teachers jodo" are accepted. Guests get no class data without the Teacher PIN.
 // WHY A GUEST OPTION: on stage Wi-Fi can fail or a popup can be blocked — the demo must never be
 // stuck behind a login. Guest progress stays on this phone only.
 // FLOW: pick role → signInGoogle()/sendEmailLink()/continueAsGuest() (auth.js) → App re-renders.
@@ -15,13 +15,12 @@ import { authEnabled, completeEmailLinkIfAny, continueAsGuest, sendEmailLink, si
 
 const ROLES = [
   { id: 'student', icon: '🎒', title: 'Student', hi: 'Main padhta / padhti hoon', note: 'Class 6–12: notes, quiz, doubts, 3D Lab, Map' },
-  { id: 'teacher', icon: '👩‍🏫', title: 'Teacher', hi: 'Main padhata / padhati hoon', note: 'Sab kuch + NIDAN aur class dashboard (teacher code chahiye)' },
+  { id: 'teacher', icon: '👩‍🏫', title: 'Teacher', hi: 'Main padhata / padhati hoon', note: 'Sab kuch + NIDAN aur class dashboard' },
 ]
 
 export default function LoginGate() {
   const [role, setRole] = useState('')
   const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')     // teacher code (only for role = teacher)
   const [busy, setBusy] = useState('')     // '', 'google', 'email', 'link'
   const [error, setError] = useState('')
   const [sent, setSent] = useState(false)  // email link sent → "check your inbox"
@@ -34,13 +33,13 @@ export default function LoginGate() {
 
   const google = async () => {
     setError(''); setBusy('google')
-    try { await signInGoogle(role, code.trim()) } catch (e) { setError(e.message) } finally { setBusy('') }
+    try { await signInGoogle(role) } catch (e) { setError(e.message) } finally { setBusy('') }
   }
   const mail = async (e) => {
     e.preventDefault()
     if (!/^\S+@\S+\.\S+$/.test(email)) { setError('Sahi email likho.'); return }
     setError(''); setBusy('email')
-    try { await sendEmailLink(email.trim(), role, code.trim()); setSent(true) } catch (err) { setError(err.message) } finally { setBusy('') }
+    try { await sendEmailLink(email.trim(), role); setSent(true) } catch (err) { setError(err.message) } finally { setBusy('') }
   }
 
   return (
@@ -83,15 +82,6 @@ export default function LoginGate() {
               <button className="link-btn" onClick={() => { setRole(''); setError('') }}>← Role badlo</button>
             </p>
 
-            {/* Teacher code (RBAC). Teachers whose email the school added need not type it. */}
-            {role === 'teacher' && (
-              <div className="teacher-code">
-                <label htmlFor="teacher-code" className="small">🔑 Teacher code <span className="muted">(school admin se milega)</span></label>
-                <input id="teacher-code" type="password" autoComplete="off" value={code} maxLength={64}
-                  onChange={(e) => setCode(e.target.value)} placeholder="Teacher code" />
-              </div>
-            )}
-
             {authEnabled ? (
               <>
                 <button className="btn-google" onClick={google} disabled={!!busy}>
@@ -118,9 +108,9 @@ export default function LoginGate() {
             <button className="link-btn login-guest" disabled={!!busy && busy !== 'link'}
               onClick={async () => {
                 setError(''); setBusy('guest')
-                try { await continueAsGuest(role, code.trim()) } catch (e) { setError(e.message) } finally { setBusy('') }
+                try { await continueAsGuest(role) } catch (e) { setError(e.message) } finally { setBusy('') }
               }}>
-              {role === 'teacher' ? 'Sirf teacher code se aage badho (guest)' : 'Bina login ke aage badho (guest)'}
+              Bina login ke aage badho (guest)
             </button>
           </>
         )}

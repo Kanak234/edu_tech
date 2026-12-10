@@ -534,3 +534,10 @@ kbd { font-family: inherit; font-size: 0.75rem; padding: 0.05rem 0.4rem; border:
 .filters input, .filters select { width: auto; margin: 0; }
 .filters input { flex: 1 1 220px; }
 .filters select { flex: 0 1 190px; }
+/* Class manager (ClassManager.jsx) */
+.class-manager { margin: 1rem 0; }
+.roster-form { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.9rem 0; }
+.roster-form input, .roster-form select { flex: 1 1 150px; width: auto; margin: 0; }
+.roster-form .btn { flex: 0 0 auto; }
+.contact-btns { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.teacher-list { list-style: none; padding: 0; display: grid; gap: 0.4rem; }

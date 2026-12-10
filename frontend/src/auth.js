@@ -27,8 +27,7 @@ export const authEnabled = Boolean(cfg.apiKey && cfg.authDomain && cfg.projectId
 const SESSION = 'vidya.session.v1' // { role, mode: 'google'|'email'|'guest', name, email, photo }
 const EMAIL_KEY = 'vidya.loginEmail' // remembered between "send link" and "opened link"
 const ROLE_KEY = 'vidya.pendingRole' // role chosen before the email link was sent
-const CODE_KEY = 'vidya.pendingCode' // teacher code typed before the email link was sent
-const PIN_KEY = 'vidya.pin'          // same key the Teacher dashboard uses → opens without asking again
+const PIN_KEY = 'vidya.pin'          // Teacher dashboard PIN (guests only) — cleared on logout
 
 // ---------- session in this browser (what the UI uses to decide access) ----------
 export function getSession() {
@@ -38,19 +37,9 @@ function saveSession(s) {
   try { localStorage.setItem(SESSION, JSON.stringify(s)) } catch { /* private mode: lives for this visit */ }
   window.dispatchEvent(new Event('vidya:session'))
 }
-// Remember the verified teacher code for this tab only, so the dashboard opens without a 2nd PIN prompt.
-function rememberPin(code) { try { if (code) sessionStorage.setItem(PIN_KEY, code) } catch { /* ignore */ } }
-
-// Guest: students go straight in. A guest TEACHER must prove the role with the school's teacher code
-// (checked on the server, RBAC) — otherwise any student could tap "Teacher".
-export async function continueAsGuest(role, code = '') {
-  if (role === 'teacher') {
-    const res = await fetch(apiUrl('/api/teacher/verify'), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
-    }).catch(() => null)
-    if (!res || !res.ok) throw new Error(res ? 'Teacher code galat hai.' : 'Server se baat nahi ho pa rahi.')
-    rememberPin(code)
-  }
+// Guest: no account. A guest teacher can use NIDAN; the class dashboard then asks the Teacher PIN
+// (server-side check), because a guest has no Google account the server could verify.
+export async function continueAsGuest(role) {
   saveSession({ role, mode: 'guest', name: '', email: '', photo: '' })
 }
 
@@ -90,20 +79,19 @@ async function getAuthMod() {
 
 // After Firebase says "signed in": send the ID token to OUR server, which verifies it and writes
 // the user (with role) to Firestore. Only then do we open the app.
-async function finishLogin(user, role, code = '') {
+async function finishLogin(user, role) {
   const idToken = await user.getIdToken()
   const res = await fetch(apiUrl('/api/login'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id_token: idToken, role, sid: getStudent().sid, teacher_code: code }),
+    body: JSON.stringify({ id_token: idToken, role, sid: getStudent().sid }),
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {
-    // Server refused (e.g. wrong teacher code): sign out of Firebase so no half-login stays behind.
+    // Server refused (e.g. strict mode: email not in the teacher list): sign out of Firebase so no half-login stays behind.
     try { const { auth, mod } = await getAuthMod(); await mod.signOut(auth) } catch { /* ignore */ }
     throw new Error(body.detail || `Login failed (${res.status})`)
   }
-  if (body.role === 'teacher') rememberPin(code)
   // The ROLE comes from the server's answer (RBAC), not from the button the user tapped.
   saveSession({ role: body.role || 'student', mode: user.providerData?.[0]?.providerId === 'google.com' ? 'google' : 'email',
     name: body.name || user.displayName || '', email: body.email || user.email || '', photo: body.photo || '' })
@@ -122,24 +110,23 @@ function friendly(e) {
   return e?.message || 'Login nahi ho paya.'
 }
 
-export async function signInGoogle(role, code = '') {
+export async function signInGoogle(role) {
   try {
     const { auth, mod } = await getAuthMod()
     const provider = new mod.GoogleAuthProvider()
     provider.setCustomParameters({ prompt: 'select_account' }) // always show the account chooser
     const { user } = await mod.signInWithPopup(auth, provider)
-    return await finishLogin(user, role, code)
+    return await finishLogin(user, role)
   } catch (e) { throw new Error(friendly(e)) }
 }
 
 // Passwordless: we email a one-time sign-in link; opening it on this device finishes the login.
-export async function sendEmailLink(email, role, code = '') {
+export async function sendEmailLink(email, role) {
   try {
     const { auth, mod } = await getAuthMod()
     await mod.sendSignInLinkToEmail(auth, email, { url: `${window.location.origin}/`, handleCodeInApp: true })
     localStorage.setItem(EMAIL_KEY, email)
     localStorage.setItem(ROLE_KEY, role)
-    sessionStorage.setItem(CODE_KEY, code)
   } catch (e) { throw new Error(friendly(e)) }
 }
 
@@ -151,13 +138,11 @@ export async function completeEmailLinkIfAny() {
     if (!mod.isSignInWithEmailLink(auth, window.location.href)) return null
     const email = localStorage.getItem(EMAIL_KEY) || window.prompt('Login confirm karne ke liye apna email dobara likho') || ''
     const role = localStorage.getItem(ROLE_KEY) || 'student'
-    const code = sessionStorage.getItem(CODE_KEY) || ''
     const { user } = await mod.signInWithEmailLink(auth, email, window.location.href)
     localStorage.removeItem(EMAIL_KEY)
     localStorage.removeItem(ROLE_KEY)
-    sessionStorage.removeItem(CODE_KEY)
     window.history.replaceState(null, '', '/') // remove the one-time code from the address bar
-    return await finishLogin(user, role, code)
+    return await finishLogin(user, role)
   } catch (e) { throw new Error(friendly(e)) }
 }
 

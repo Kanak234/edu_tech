@@ -30,10 +30,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import curriculum, lecture, nidan, users
+from . import curriculum, lecture, nidan, roster, users
 from .config import settings
 from .schemas import (ActivityRequest, DoubtRequest, LoginRequest, RecheckRequest, RegionRequest,
-                      TeacherVerifyRequest, TopicRequest)
+                      RosterStudentRequest, TeacherAddRequest, TopicRequest)
 from .simulations import catalog_for_client
 from .storage import FirestoreStore, SafeStore, get_store
 
@@ -291,18 +291,54 @@ def login_route(body: LoginRequest, request: Request):
     # Login screen: Firebase ID token -> verified here -> users/{uid} in Firestore (see users.py).
     _check_rate(request)
     try:
-        return users.login(body.id_token, body.role, body.sid, body.teacher_code)
+        return users.login(body.id_token, body.role, body.sid)
     except users.LoginError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
 
 
-@app.post("/api/teacher/verify")
-def teacher_verify(body: TeacherVerifyRequest, request: Request):
-    # Guest teacher (no Google login): checks the school's teacher code. Rate-limited (brute force).
-    _check_rate(request)
-    if not users.code_ok(body.code):
-        raise HTTPException(403, "Teacher code galat hai.")
-    return {"ok": True}
+# ---------------------------------------------------------------------------
+# "Class manage karo" (teacher-only, RBAC): class list with parent contacts + the teacher list.
+# ---------------------------------------------------------------------------
+@app.get("/api/roster")
+def roster_list(request: Request, x_teacher_pin: str | None = Header(default=None)):
+    _check_teacher_pin(x_teacher_pin, request)
+    return {"students": roster.list_students()}
+
+
+@app.post("/api/roster")
+def roster_add(body: RosterStudentRequest, request: Request, x_teacher_pin: str | None = Header(default=None)):
+    _check_teacher_pin(x_teacher_pin, request)
+    return roster.add_student(body.model_dump())
+
+
+@app.delete("/api/roster/{student_id}")
+def roster_delete(student_id: str, request: Request, x_teacher_pin: str | None = Header(default=None)):
+    _check_teacher_pin(x_teacher_pin, request)
+    if not roster.delete_student(student_id):
+        raise HTTPException(404, "Student not found.")
+    return {"deleted": student_id}
+
+
+@app.get("/api/teachers")
+def teachers_list(request: Request, x_teacher_pin: str | None = Header(default=None)):
+    _check_teacher_pin(x_teacher_pin, request)
+    # strict = whether the teacher list is enforced at login (add-on; off for the demo)
+    return {"teachers": roster.list_teachers(), "strict": settings.strict_teachers,
+            "env_teachers": list(settings.teacher_emails)}
+
+
+@app.post("/api/teachers")
+def teachers_add(body: TeacherAddRequest, request: Request, x_teacher_pin: str | None = Header(default=None)):
+    _check_teacher_pin(x_teacher_pin, request)
+    return roster.add_teacher(body.email, body.name)
+
+
+@app.delete("/api/teachers/{email}")
+def teachers_delete(email: str, request: Request, x_teacher_pin: str | None = Header(default=None)):
+    _check_teacher_pin(x_teacher_pin, request)
+    if not roster.delete_teacher(email):
+        raise HTTPException(404, "Teacher not found.")
+    return {"deleted": email}
 
 
 @app.get("/api/users")

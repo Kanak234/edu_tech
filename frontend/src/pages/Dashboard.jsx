@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api.js'
 import StudentsPanel from '../components/StudentsPanel.jsx'
+import ClassManager from '../components/ClassManager.jsx'
 import NidanReport, { prettyError } from '../components/NidanReport.jsx'
 
 export default function Dashboard() {
@@ -75,6 +76,7 @@ export default function Dashboard() {
         </label>
       </div>
       <AiCheck pin={pin} />
+      <ClassManager pin={pin} />
       <LoginsPanel pin={pin} />
       <StudentsPanel pin={pin} sample={sample} />
       <h2 className="section-title">🩺 NIDAN worksheet diagnoses</h2>

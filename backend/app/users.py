@@ -7,14 +7,13 @@ WHY THE SERVER VERIFIES THE TOKEN: the browser could send any name/email. We onl
 Firebase ID token, checked with Google's public keys (google-auth). If the token is fake, nothing
 is saved. Browsers still have NO direct Firestore access (firestore.rules block them).
 
-ROLE (RBAC — the SERVER decides, not the button):
+ROLE (RBAC, decided on the SERVER):
   - student: anyone who signs in.
-  - teacher: ONLY if (a) the email is in TEACHER_EMAILS, or (b) the user typed the school's teacher
-    code (= TEACHER_PIN) at login, or (c) this account was verified as teacher before.
-    Then users/{uid} gets role="teacher", teacher_verified=True. A student who taps "Teacher"
-    without the code is refused (403) — so a student can never open the class dashboard.
+  - teacher: a signed-in Google/email account that picked "Teacher". By default (demo) that is
+    accepted. ADD-ON "strict mode" (STRICT_TEACHERS=1): only emails in TEACHER_EMAILS or in the
+    teacher list that teachers manage in the dashboard ("Teachers jodo") may become teachers.
   - Teacher API calls send the Firebase ID token (Authorization: Bearer); main.py checks
-    is_verified_teacher() on the SERVER for every request. The old Teacher PIN header still works.
+    is_verified_teacher() on the server. Guests have no token → the dashboard asks the Teacher PIN.
 
 WHAT IS SAVED (data minimisation): uid, display name, email, photo URL, sign-in method, role,
 the browser's random study id (to join login with study activity), first/last login, login count.
@@ -22,7 +21,6 @@ FLOW: LoginGate.jsx -> auth.js (Firebase) -> POST /api/login {id_token, role, si
 """
 from __future__ import annotations
 
-import hmac
 import logging
 import time
 from typing import Any
@@ -64,13 +62,18 @@ def verify_token(id_token: str) -> dict[str, Any]:
         raise LoginError("Login could not be verified. Please sign in again.", status=401) from exc
 
 
-def code_ok(code: str) -> bool:
-    """Teacher code == the server's TEACHER_PIN (min 6 chars, constant-time compare)."""
-    pin = settings.teacher_pin
-    return len(pin) >= 6 and hmac.compare_digest((code or "").strip().encode(), pin.encode())
+TEACHERS = "teachers"  # teacher list managed in the dashboard (doc id = email)
 
 
-def login(id_token: str, role: str, sid: str = "", teacher_code: str = "") -> dict[str, Any]:
+def teacher_allowed(email: str) -> bool:
+    """May this email be a teacher? Always yes unless strict mode is on (then: env list or dashboard list)."""
+    if not settings.strict_teachers:
+        return True
+    email = (email or "").lower()
+    return bool(email) and (email in settings.teacher_emails or get_store().get(TEACHERS, email) is not None)
+
+
+def login(id_token: str, role: str, sid: str = "") -> dict[str, Any]:
     """Verify the token, decide the REAL role (RBAC), then create/update users/{uid}."""
     claims = verify_token(id_token)
     uid = str(claims.get("user_id") or claims.get("sub") or "")
@@ -81,13 +84,10 @@ def login(id_token: str, role: str, sid: str = "", teacher_code: str = "") -> di
     store = get_store()
     doc = store.get(COLLECTION, uid) or {"uid": uid, "first_login": now, "created_at": now, "logins": 0}
     if role == "teacher":
-        email = str(claims.get("email") or "").lower()
-        verified = (bool(doc.get("teacher_verified")) or (email and email in settings.teacher_emails)
-                    or code_ok(teacher_code))
-        if not verified:
-            # Refuse instead of silently downgrading: the screen tells the user the code is wrong.
-            raise LoginError("Teacher code galat hai (ya nahi diya). School se mila teacher code likho, "
-                             "ya Student chuno.", status=403)
+        if not teacher_allowed(str(claims.get("email") or "")):
+            # Strict mode only: the school has not added this email as a teacher.
+            raise LoginError("Ye email teacher list mein nahi hai. Kisi teacher se 'Teachers jodo' mein "
+                             "apna email add karwao, ya Student chuno.", status=403)
         doc["teacher_verified"] = True
     doc.update({
         "name": str(claims.get("name") or "")[:80],
@@ -112,7 +112,8 @@ def is_verified_teacher(id_token: str) -> bool:
         return False
     uid = str(claims.get("user_id") or claims.get("sub") or "")
     doc = get_store().get(COLLECTION, uid) if uid else None
-    return bool(doc and doc.get("role") == "teacher" and doc.get("teacher_verified"))
+    return bool(doc and doc.get("role") == "teacher" and doc.get("teacher_verified")
+                and teacher_allowed(str(claims.get("email") or "")))  # removed teachers lose access
 
 
 def accounts_by_sid() -> dict[str, dict[str, Any]]:

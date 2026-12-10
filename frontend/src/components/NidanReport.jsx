@@ -110,8 +110,10 @@ export default function NidanReport({ report }) {
             <p className="hindi">{report.parent_message_hindi}</p>
             <div className="row">
               <button className="btn btn-ghost btn-small" onClick={copyParent}>{copied ? '✓ Copied' : 'Copy'}</button>
+              {/* SMS first: works on basic phones in villages (no WhatsApp needed); opens the teacher's own SMS app */}
+              <a className="btn btn-ghost btn-small" href={`sms:?body=${encodeURIComponent(report.parent_message_hindi)}`}>📩 SMS</a>
               <a className="btn btn-ghost btn-small" target="_blank" rel="noopener noreferrer"
-                 href={`https://wa.me/?text=${encodeURIComponent(report.parent_message_hindi)}`}>Share on WhatsApp</a>
+                 href={`https://wa.me/?text=${encodeURIComponent(report.parent_message_hindi)}`}>WhatsApp</a>
             </div>
           </div>
         </div>

@@ -92,6 +92,13 @@ export const api = {
   // Teacher-only: who logged in (Google / email) and as which role — from Firestore "users".
   users: async (pin) => request('/api/users', { headers: await teacherHeaders(pin) }),
   // sample=true adds labelled SAMPLE worksheets (test data, never saved)
+  // "Class manage karo" (teacher-only): class list with parent contacts, and the teacher list.
+  roster: async (pin) => request('/api/roster', { headers: await teacherHeaders(pin) }),
+  addStudent: async (pin, data) => request('/api/roster', { ...json(data), headers: { 'Content-Type': 'application/json', ...(await teacherHeaders(pin)) } }),
+  removeStudent: async (pin, id) => request(`/api/roster/${encodeURIComponent(id)}`, { method: 'DELETE', headers: await teacherHeaders(pin) }),
+  teachers: async (pin) => request('/api/teachers', { headers: await teacherHeaders(pin) }),
+  addTeacher: async (pin, data) => request('/api/teachers', { ...json(data), headers: { 'Content-Type': 'application/json', ...(await teacherHeaders(pin)) } }),
+  removeTeacher: async (pin, email) => request(`/api/teachers/${encodeURIComponent(email)}`, { method: 'DELETE', headers: await teacherHeaders(pin) }),
   nidanReports: async (pin, sample = false) =>
     request(`/api/nidan/reports${sample ? '?sample=1' : ''}`, { headers: await teacherHeaders(pin) }),
   deleteReport: (id, pin) =>

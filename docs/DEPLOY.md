@@ -77,7 +77,8 @@ Role (student/teacher) is chosen on the login screen and controls the UI; the te
 still protected by the server's `TEACHER_PIN`.
 
 ### Who is a teacher (RBAC)
-- Vercel env `TEACHER_PIN` = the **teacher code** the school gives to teachers (min 6 chars). A teacher types it once on the login screen; the server then saves `role: teacher, teacher_verified: true`.
-- Optional `TEACHER_EMAILS` = comma-separated staff emails that are teachers without typing the code.
-- Students (or anyone without the code) are refused as teacher; teacher APIs check this on the server.
+- Teachers sign in with **Google** (or email link) after picking "Teacher". The server saves `role: teacher` and checks the account's Firebase token on every teacher API.
+- **Add-on (off for the demo):** set `STRICT_TEACHERS=1` in Vercel → only emails in `TEACHER_EMAILS` or in the dashboard's **Teachers jodo** list can be teachers; removing an email closes the dashboard for that account immediately.
+- Guests (no Google account) can still open the dashboard with the server `TEACHER_PIN`.
+- **Class manage karo** (dashboard): add students + parent name/mobile/how to reach (SMS / call / WhatsApp). The SMS / Call / WhatsApp buttons open the teacher's own phone apps — no gateway, no cost; "Suno" reads the message aloud in Hindi.
 - Test data: the dashboard switch "🧪 Sample (test) data" shows labelled sample students + worksheets; nothing is saved.

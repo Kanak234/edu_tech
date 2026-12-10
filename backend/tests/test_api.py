@@ -527,11 +527,8 @@ def test_login_saves_user_with_role(monkeypatch, teacher_pin):
     claims = {"user_id": "uid123", "name": "Kanak", "email": "k@example.com", "picture": "",
               "firebase": {"sign_in_provider": "google.com"}}
     monkeypatch.setattr(users, "verify_token", lambda tok: claims)
-    # RBAC: "teacher" without the school code is refused; with the code it is verified.
+    # Demo mode (strict off): a Google account that picks Teacher becomes a verified teacher.
     r = client.post("/api/login", json={"id_token": "x" * 40, "role": "teacher", "sid": "abcdefgh12"})
-    assert r.status_code == 403
-    r = client.post("/api/login", json={"id_token": "x" * 40, "role": "teacher", "sid": "abcdefgh12",
-                                        "teacher_code": T["X-Teacher-Pin"]})
     assert r.status_code == 200, r.text
     assert r.json()["role"] == "teacher" and r.json()["logins"] == 1
     r = client.post("/api/login", json={"id_token": "x" * 40, "role": "student"})
@@ -588,8 +585,7 @@ def test_rbac_teacher_token_vs_student_token(monkeypatch, teacher_pin):
             raise users.LoginError("bad", status=401)
         return who[tok]
     monkeypatch.setattr(users, "verify_token", fake_verify)
-    assert client.post("/api/login", json={"id_token": "tok-teacher-xxxxxxxxxxxxxxxxxxxx", "role": "teacher",
-                                           "teacher_code": T["X-Teacher-Pin"]}).status_code == 200
+    assert client.post("/api/login", json={"id_token": "tok-teacher-xxxxxxxxxxxxxxxxxxxx", "role": "teacher"}).status_code == 200
     assert client.post("/api/login", json={"id_token": "tok-student-xxxxxxxxxxxxxxxxxxxx", "role": "student"}).status_code == 200
     ok = client.get("/api/students", headers={"Authorization": "Bearer tok-teacher-xxxxxxxxxxxxxxxxxxxx"})
     assert ok.status_code == 200
@@ -604,6 +600,26 @@ def test_rbac_teacher_token_vs_student_token(monkeypatch, teacher_pin):
     assert any(r.get("sample") for r in rep["reports"]) and rep["summary"]["rechecked"] >= 3
 
 
-def test_guest_teacher_code_check(teacher_pin):
-    assert client.post("/api/teacher/verify", json={"code": "wrong-code"}).status_code == 403
-    assert client.post("/api/teacher/verify", json={"code": T["X-Teacher-Pin"]}).json() == {"ok": True}
+def test_strict_teacher_list_and_roster(monkeypatch, teacher_pin):
+    # Add-on strict mode: only emails in the teacher list may log in as teacher; removing them revokes.
+    from app import users
+    monkeypatch.setattr(users, "verify_token", lambda tok: {"user_id": "u-" + tok[:6], "email": tok[:6] + "@school.in"})
+    object.__setattr__(settings, "strict_teachers", True)
+    try:
+        assert client.post("/api/login", json={"id_token": "newtch" + "x" * 30, "role": "teacher"}).status_code == 403
+        assert client.post("/api/teachers", json={"email": "newtch@school.in", "name": "Sharma ji"}, headers=T).status_code == 200
+        assert client.post("/api/login", json={"id_token": "newtch" + "x" * 30, "role": "teacher"}).status_code == 200
+        bearer = {"Authorization": "Bearer newtch" + "x" * 30}
+        assert client.get("/api/roster", headers=bearer).status_code == 200
+        assert client.delete("/api/teachers/newtch@school.in", headers=T).status_code == 200
+        assert client.get("/api/roster", headers=bearer).status_code == 401  # removed teacher loses access
+    finally:
+        object.__setattr__(settings, "strict_teachers", False)
+    # Roster with parent contact: phone cleaned, bad phone refused, list + delete
+    r = client.post("/api/roster", headers=T, json={"name": "Ravi", "cls": 3, "roll": "7", "parent_name": "Suresh",
+                                                     "parent_phone": "+91 98765 43210".replace(" ", ""), "contact": "call"})
+    assert r.status_code == 200 and r.json()["parent_phone"] == "9876543210"
+    assert client.post("/api/roster", headers=T, json={"name": "X", "cls": 3, "parent_phone": "12345"}).status_code == 422
+    assert any(x["name"] == "Ravi" for x in client.get("/api/roster", headers=T).json()["students"])
+    assert client.get("/api/roster").status_code == 401  # parents' numbers need teacher access
+    assert client.delete(f"/api/roster/{r.json()['id']}", headers=T).status_code == 200

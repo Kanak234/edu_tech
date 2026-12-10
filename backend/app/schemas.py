@@ -179,10 +179,21 @@ class LoginRequest(BaseModel):
     id_token: str = Field(min_length=20, max_length=4096)
     role: Literal["student", "teacher"]
     sid: str = Field(default="", pattern=r"^([a-z0-9]{8,40})?$")
-    # Needed for role="teacher" unless the email is in TEACHER_EMAILS or was verified before (RBAC).
-    teacher_code: str = Field(default="", max_length=64)
 
 
-class TeacherVerifyRequest(BaseModel):
-    """Guest teacher (no Google login): proves the role with the school's teacher code."""
-    code: str = Field(min_length=1, max_length=64)
+class RosterStudentRequest(BaseModel):
+    """Teacher adds a student to the class list (+ parent contact for messages / calls)."""
+    name: str = Field(min_length=1, max_length=60)
+    cls: int = Field(ge=1, le=12)
+    roll: str = Field(default="", max_length=20)
+    parent_name: str = Field(default="", max_length=60)
+    # Indian mobile: 10 digits starting 6-9, optional +91 / 0 in front (cleaned on the server)
+    parent_phone: str = Field(default="", max_length=16, pattern=r"^(\+?91|0)?[6-9][0-9]{9}$|^$")
+    contact: Literal["sms", "call", "whatsapp"] = "sms"   # how the parent prefers to be reached
+    village: str = Field(default="", max_length=60)
+
+
+class TeacherAddRequest(BaseModel):
+    """Teacher adds another teacher (by Google account email)."""
+    email: str = Field(min_length=5, max_length=120, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    name: str = Field(default="", max_length=60)
