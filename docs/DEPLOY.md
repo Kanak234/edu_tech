@@ -62,3 +62,16 @@ Gemini does all the work. If a **text-only** Gemini call fails (quota/limit/outa
 2. **Security rules:** from the terminal: `npx -y firebase-tools@latest projects:addfirebase <PROJECT_ID>` then `npx -y firebase-tools@latest deploy --only firestore:rules --project <PROJECT_ID>` (uses `firebase.json` + `firestore.rules`). Or by hand: open Firebase console → *Add project* → choose the same Google Cloud project → Firestore Database → **Rules** → paste `firestore.rules` from this repo (deny all) → **Publish**. The server still works (service accounts bypass rules); browsers get no direct access.
 3. Collections used: `lessons` (topic study packs), `nidan_reports` (worksheet diagnoses, auto-deleted after `REPORT_RETENTION_DAYS`), `regions` (Time Map summaries). No index is needed (only single-field `created_at` sorting).
 4. Do **not** add Firebase web config / keys to the frontend — VIDYA never talks to Firestore from the browser.
+
+## Login (Firebase Authentication) + Firebase Hosting — one command (10 Dec 2026)
+In Google Cloud Shell, logged in with the account that owns the project:
+
+```bash
+cd ~/edu_tech && git pull -q && bash scripts/firebase_login_setup.sh
+```
+It enables the APIs, adds Firebase, creates the web app, turns on email-link login + authorized domains,
+builds with the login config, deploys to `https://<project>.web.app`, and prints the 5 Vercel variables.
+Manual only: (1) first-time Firebase terms in the console if the script says so, (2) Authentication →
+Sign-in method → **Google → Enable** (needs an OAuth client only the console creates).
+Role (student/teacher) is chosen on the login screen and controls the UI; the teacher dashboard data is
+still protected by the server's `TEACHER_PIN`.

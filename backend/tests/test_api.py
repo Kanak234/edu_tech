@@ -559,3 +559,16 @@ def test_doubt_guided_mode_uses_socratic_prompt(monkeypatch):
     r = client.post("/api/doubt", json={"lesson_id": "L1", "question": "why borrow?"})
     assert r.json()["mode"] == "answer" and "Do NOT give the final answer" not in seen["prompt"]
     assert client.post("/api/doubt", json={"lesson_id": "L1", "question": "why?", "mode": "cheat"}).status_code == 422
+
+
+def test_cors_allows_our_firebase_sites_only():
+    # Firebase Hosting frontends (vidya-*.web.app / *.firebaseapp.com) may call the Vercel API; others may not.
+    ok = client.options("/api/health", headers={"Origin": "https://vidya-kanak-2026-517210.web.app",
+                                                 "Access-Control-Request-Method": "GET"})
+    assert ok.headers.get("access-control-allow-origin") == "https://vidya-kanak-2026-517210.web.app"
+    bad = client.options("/api/health", headers={"Origin": "https://evil.web.app",
+                                                  "Access-Control-Request-Method": "GET"})
+    assert "access-control-allow-origin" not in bad.headers
+    sneaky = client.options("/api/health", headers={"Origin": "https://vidya-x.web.app.evil.com",
+                                                     "Access-Control-Request-Method": "GET"})
+    assert "access-control-allow-origin" not in sneaky.headers

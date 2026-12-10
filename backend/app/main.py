@@ -45,6 +45,10 @@ app = FastAPI(title="VIDYA — Smart Education API", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.cors_origins),
+    # Any of OUR Firebase Hosting sites (vidya-*.web.app / vidya-*.firebaseapp.com), so a new
+    # Hosting site (e.g. on another Google Cloud project) works without editing Vercel settings.
+    # Anchored regex: only our "vidya-" names on Google's own hosting domains, nothing else.
+    allow_origin_regex=r"https://vidya-[a-z0-9-]{1,40}\.(web\.app|firebaseapp\.com)",
     allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["Content-Type", "X-Teacher-Pin"],
 )
@@ -126,6 +130,9 @@ def health(request: Request, deep: bool = False, x_teacher_pin: str | None = Hea
         "backup": settings.nemotron_configured,
         "demo_mode": settings.force_demo or not settings.ai_configured,
         "teacher_pin_required": True,
+        # Which Firebase project's logins this server accepts (a public id, not a secret). The setup
+        # script compares it with the project it configured, so a mismatch is caught before the demo.
+        "login_project": users.firebase_project() or None,
     }
     if deep:
         # /api/health?deep=1 makes one tiny REAL call to every AI model (uses quota), so it is

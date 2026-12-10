@@ -502,3 +502,16 @@ kbd { font-family: inherit; font-size: 0.75rem; padding: 0.05rem 0.4rem; border:
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .seg button { background: transparent; border: 0; color: var(--muted); padding: 0.35rem 0.75rem; font: inherit; font-size: 0.8rem; cursor: pointer; }
 .seg button.on { background: var(--accent); color: #fff; }
+
+/* ---------- Interaction polish (10 Dec): gentle motion so taps feel alive; off for reduced-motion users ---------- */
+@keyframes vidya-rise { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+.login-card, .gapfix, .report-head, .doubt-answer { animation: vidya-rise 0.35s ease both; }
+.role-grid .role-card:nth-child(2) { animation-delay: 0.06s; }
+.tile { transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+.tile:hover, .tile:focus-visible { transform: translateY(-3px); border-color: var(--accent); box-shadow: 0 14px 34px rgba(124, 92, 255, 0.25); }
+.btn, .btn-google, .role-card, .seg button { transition: transform 0.12s ease, filter 0.2s ease, background 0.2s ease; }
+.btn:active, .btn-google:active, .role-card:active { transform: scale(0.97); }
+.role-card .role-icon { transition: transform 0.25s ease; }
+.role-card:hover .role-icon { transform: scale(1.15) rotate(-4deg); }
+.dot.now { box-shadow: 0 0 0 4px rgba(124, 92, 255, 0.25); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
