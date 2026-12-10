@@ -1,6 +1,8 @@
 // LoginGate.jsx — first screen with ROLES (RBAC):
-//   1. "Aap kaun hain?" → 🎒 Student · 👩‍🏫 Teacher   (+ a big "Bina account ke shuru karo" button)
-//   2. Student → name + class (+ roll no) → start.   (Google optional)
+//   1. "Aap kaun hain?" → 🎒 Student · 👩‍🏫 Teacher · 🛡️ Admin  (+ a big "Bina account ke shuru karo" button)
+//   2. Student → Login | Register (username + password, class, roll) → VIDYA's student database (server).
+//                "Jaldi shuru" = only name + class on this phone (no password) for a quick start.
+//      Admin   → only the 4 team admins; first login with the default password forces a new password.
 //      Teacher → Login | Naya account with email + password → VIDYA's own teacher database (server).
 //                (Google optional — works once Google sign-in is switched ON in the Firebase console)
 // WHY OWN TEACHER LOGIN: it needs no Firebase setting, so it works today on every deploy.
@@ -9,18 +11,20 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  completeEmailLinkIfAny, continueAsGuest, googleReady, signInGoogle, studentLogin, teacherLogin, teacherSignup,
+  completeEmailLinkIfAny, adminLogin, continueAsGuest, googleReady, signInGoogle, studentLogin, studentQuick, studentSignup, teacherLogin, teacherSignup,
 } from '../auth.js'
 
 const ROLES = [
   { id: 'student', icon: '🎒', title: 'Student', hi: 'Main padhta / padhti hoon', note: 'Chapters, visual memory, 3D lab, quiz' },
   { id: 'teacher', icon: '👩‍🏫', title: 'Teacher', hi: 'Main padhata / padhati hoon', note: 'Sab kuch + NIDAN, class dashboard, parents' },
+  { id: 'admin', icon: '🛡️', title: 'Admin', hi: 'Sirf VIDYA team', note: 'Students + teachers control, log file' },
 ]
 
 export default function LoginGate() {
   const [role, setRole] = useState('')
   const [tab, setTab] = useState('login')        // teacher: 'login' | 'signup'
-  const [f, setF] = useState({ name: '', cls: '', roll: '', email: '', password: '', school: '' })
+  const [stab, setStab] = useState('login')      // student: 'login' | 'signup' | 'quick'
+  const [f, setF] = useState({ name: '', cls: '', roll: '', email: '', password: '', school: '', username: '' })
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
@@ -37,8 +41,22 @@ export default function LoginGate() {
   }
   const student = (e) => {
     e.preventDefault()
-    if (!f.name.trim() || !f.cls) { setError('Apna naam aur class chuno.'); return }
-    studentLogin({ name: f.name, cls: f.cls, roll: f.roll })
+    if (stab === 'quick') {                              // name + class only, kept on this phone
+      if (!f.name.trim() || !f.cls) { setError('Apna naam aur class chuno.'); return }
+      studentQuick({ name: f.name, cls: f.cls, roll: f.roll })
+      return
+    }
+    if (!/^[a-z0-9._@-]{3,40}$/i.test(f.username.trim())) { setError('Username 3–40 akshar: a-z, 0-9, . _ - (space nahi).'); return }
+    if (f.password.length < 6) { setError('Password kam se kam 6 akshar ka ho.'); return }
+    if (stab === 'signup' && (!f.name.trim() || !f.cls)) { setError('Naam aur class bharo.'); return }
+    run('student', () => (stab === 'signup'
+      ? studentSignup({ name: f.name, username: f.username.trim(), password: f.password, cls: f.cls, roll: f.roll, school: f.school })
+      : studentLogin(f.username.trim(), f.password)))
+  }
+  const admin = (e) => {
+    e.preventDefault()
+    if (!f.username.trim() || !f.password) { setError('Username aur password bharo.'); return }
+    run('admin', () => adminLogin(f.username.trim(), f.password))
   }
   const teacher = (e) => {
     e.preventDefault()
@@ -81,28 +99,64 @@ export default function LoginGate() {
 
         {role === 'student' && (
           <>
-            <h1 id="login-title" className="login-title">🎒 Student login</h1>
+            <h1 id="login-title" className="login-title">🎒 Student</h1>
             <p className="muted login-sub"><button className="link-btn" onClick={() => setRole('')}>← Wapas</button></p>
+            <div className="seg" role="tablist" style={{ marginBottom: '0.8rem' }}>
+              {[['login', 'Login'], ['signup', 'Register'], ['quick', 'Jaldi shuru']].map(([k, l]) => (
+                <button key={k} role="tab" aria-selected={stab === k} className={stab === k ? 'on' : ''} onClick={() => { setStab(k); setError('') }}>{l}</button>
+              ))}
+            </div>
             <form className="login-email" onSubmit={student}>
-              <label htmlFor="s-name" className="sr-only">Naam</label>
-              <input id="s-name" value={f.name} onChange={set('name')} placeholder="Apna naam *" maxLength={40} autoComplete="given-name" />
-              <div className="row" style={{ flexWrap: 'nowrap' }}>
-                <label htmlFor="s-cls" className="sr-only">Class</label>
-                <select id="s-cls" value={f.cls} onChange={set('cls')}>
-                  <option value="">Class *</option>
-                  {[6, 7, 8, 9, 10, 11, 12].map((c) => <option key={c} value={c}>Class {c}</option>)}
-                </select>
-                <label htmlFor="s-roll" className="sr-only">Roll no</label>
-                <input id="s-roll" value={f.roll} onChange={set('roll')} placeholder="Roll no" maxLength={10} />
-              </div>
-              <button className="btn btn-primary btn-block">Padhai shuru karo →</button>
+              {stab !== 'login' && (
+                <>
+                  <label htmlFor="s-name" className="sr-only">Naam</label>
+                  <input id="s-name" value={f.name} onChange={set('name')} placeholder="Apna naam *" maxLength={40} autoComplete="given-name" />
+                  <div className="row" style={{ flexWrap: 'nowrap' }}>
+                    <label htmlFor="s-cls" className="sr-only">Class</label>
+                    <select id="s-cls" value={f.cls} onChange={set('cls')}>
+                      <option value="">Class *</option>
+                      {[6, 7, 8, 9, 10, 11, 12].map((c) => <option key={c} value={c}>Class {c}</option>)}
+                    </select>
+                    <label htmlFor="s-roll" className="sr-only">Roll no</label>
+                    <input id="s-roll" value={f.roll} onChange={set('roll')} placeholder="Roll no" maxLength={10} />
+                  </div>
+                </>
+              )}
+              {stab !== 'quick' && (
+                <>
+                  <label htmlFor="s-user" className="sr-only">Username</label>
+                  <input id="s-user" value={f.username} onChange={set('username')} placeholder="Username * (jaise ravi8a)" maxLength={40} autoComplete="username" autoCapitalize="none" />
+                  <label htmlFor="s-pass" className="sr-only">Password</label>
+                  <input id="s-pass" type="password" value={f.password} onChange={set('password')} placeholder="Password * (kam se kam 6)" maxLength={100}
+                    autoComplete={stab === 'signup' ? 'new-password' : 'current-password'} />
+                </>
+              )}
+              <button className="btn btn-primary btn-block" disabled={!!busy}>
+                {busy === 'student' ? 'Ruko…' : stab === 'signup' ? 'Account banao' : stab === 'quick' ? 'Padhai shuru karo →' : 'Login'}
+              </button>
             </form>
+            {stab === 'quick' && <p className="muted small">Jaldi shuru: koi password nahi, progress sirf is phone par.</p>}
             {google0 && (
               <>
                 <div className="login-or"><span>OR</span></div>
                 <button className="btn-google" onClick={google} disabled={!!busy}><GoogleG />{busy === 'google' ? 'Login ho raha hai…' : 'Continue with Google'}</button>
               </>
             )}
+          </>
+        )}
+
+        {role === 'admin' && (
+          <>
+            <h1 id="login-title" className="login-title">🛡️ Admin login</h1>
+            <p className="muted login-sub"><button className="link-btn" onClick={() => setRole('')}>← Wapas</button></p>
+            <form className="login-email" onSubmit={admin}>
+              <label htmlFor="a-user" className="sr-only">Admin username</label>
+              <input id="a-user" value={f.username} onChange={set('username')} placeholder="Admin username" maxLength={40} autoComplete="username" autoCapitalize="none" />
+              <label htmlFor="a-pass" className="sr-only">Password</label>
+              <input id="a-pass" type="password" value={f.password} onChange={set('password')} placeholder="Password" maxLength={100} autoComplete="current-password" />
+              <button className="btn btn-primary btn-block" disabled={!!busy}>{busy === 'admin' ? 'Ruko…' : 'Admin login'}</button>
+            </form>
+            <p className="muted small">Sirf VIDYA team ke 4 admin. Naya admin app se nahi ban sakta.</p>
           </>
         )}
 
@@ -148,7 +202,7 @@ export default function LoginGate() {
 
         <p className="muted small login-legal">
           Aage badhkar aap hamari <Link to="/terms">Terms</Link> aur <Link to="/privacy">Privacy policy</Link> maante hain.
-          Teacher password kabhi save nahi hota — sirf uska surakshit hash.
+          Password kabhi save nahi hota — sirf uska surakshit hash.
         </p>
       </div>
     </div>

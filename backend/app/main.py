@@ -30,10 +30,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import accounts, curriculum, lecture, nidan, roster, users
+from . import accounts, audit, curriculum, lecture, nidan, roster, students, users
 from .config import settings
 from .schemas import (ActivityRequest, DoubtRequest, LoginRequest, RecheckRequest, RegionRequest,
-                      RosterStudentRequest, TeacherLoginRequest, TeacherSignupRequest, TopicRequest)
+                      AdminLoginRequest, AdminResetRequest, AdminStatusRequest, PasswordChangeRequest,
+                      RosterStudentRequest, StudentLoginRequest, StudentSignupRequest, TeacherLoginRequest,
+                      TeacherSignupRequest, TopicRequest)
 from .simulations import catalog_for_client
 from .storage import FirestoreStore, SafeStore, get_store
 
@@ -258,6 +260,29 @@ def _check_teacher_pin(pin: str | None, request: Request | None = None) -> None:
         raise HTTPException(401, "Teacher PIN required.")
 
 
+def _ip(request: Request) -> str | None:
+    return request.client.host if request.client else None
+
+
+def _bearer(request: Request) -> str:
+    auth = request.headers.get("authorization", "").strip()
+    return auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+
+
+def _actor(request: Request) -> str:
+    """Who is doing this (for the audit log): account id from the token, else 'teacher-pin'."""
+    got = accounts.account_for_token(_bearer(request))
+    return f"{got[0]}:{got[1]['id']}" if got else "teacher-pin"
+
+
+def _check_admin(request: Request) -> dict:
+    """ADMIN-only routes: valid admin token AND the default password already changed."""
+    adm = accounts.is_admin_token(_bearer(request))
+    if not adm:
+        raise HTTPException(401, "Admin login required (aur pehle default password badlo).")
+    return adm
+
+
 @app.get("/api/nidan/reports")
 def nidan_reports(request: Request, sample: bool = False, x_teacher_pin: str | None = Header(default=None)):
     _check_teacher_pin(x_teacher_pin, request)
@@ -283,6 +308,7 @@ def delete_nidan_report(report_id: str, request: Request, x_teacher_pin: str | N
     _check_teacher_pin(x_teacher_pin, request)
     if not nidan.delete_report(report_id):
         raise HTTPException(404, "Report not found.")
+    audit.log_event("nidan_delete", _actor(request), "teacher", report_id, "", _ip(request))
     return {"deleted": report_id}
 
 
@@ -308,7 +334,9 @@ def roster_list(request: Request, x_teacher_pin: str | None = Header(default=Non
 @app.post("/api/roster")
 def roster_add(body: RosterStudentRequest, request: Request, x_teacher_pin: str | None = Header(default=None)):
     _check_teacher_pin(x_teacher_pin, request)
-    return roster.add_student(body.model_dump())
+    doc = roster.add_student(body.model_dump())
+    audit.log_event("roster_add", _actor(request), "teacher", doc["id"], f"class={doc['cls']}", _ip(request))  # no phone in the log
+    return doc
 
 
 @app.delete("/api/roster/{student_id}")
@@ -316,6 +344,7 @@ def roster_delete(student_id: str, request: Request, x_teacher_pin: str | None =
     _check_teacher_pin(x_teacher_pin, request)
     if not roster.delete_student(student_id):
         raise HTTPException(404, "Student not found.")
+    audit.log_event("roster_delete", _actor(request), "teacher", student_id, "", _ip(request))
     return {"deleted": student_id}
 
 
@@ -326,7 +355,7 @@ def roster_delete(student_id: str, request: Request, x_teacher_pin: str | None =
 def teacher_signup(body: TeacherSignupRequest, request: Request):
     _check_rate(request)  # spam protection
     try:
-        return accounts.signup(body.name, body.email, body.password, body.school)
+        return accounts.signup(body.name, body.email, body.password, body.school, ip=_ip(request))
     except accounts.AccountError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
 
@@ -335,7 +364,7 @@ def teacher_signup(body: TeacherSignupRequest, request: Request):
 def teacher_login(body: TeacherLoginRequest, request: Request):
     _check_rate(request)  # wrong passwords count against the rate limit (slows guessing)
     try:
-        return accounts.login(body.email, body.password)
+        return accounts.login(body.email, body.password, ip=_ip(request))
     except accounts.AccountError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
 
@@ -350,9 +379,113 @@ def teachers_list(request: Request, x_teacher_pin: str | None = Header(default=N
 @app.delete("/api/teachers/{email}")
 def teachers_delete(email: str, request: Request, x_teacher_pin: str | None = Header(default=None)):
     _check_teacher_pin(x_teacher_pin, request)
-    if not accounts.delete_teacher(email):
+    if not accounts.delete_account("teacher", email, by=_actor(request), by_role="teacher", ip=_ip(request)):
         raise HTTPException(404, "Teacher not found.")
     return {"deleted": email}
+
+
+# ---------------------------------------------------------------------------
+# Students' own accounts + ADMIN (accounts.py) + the audit LOG FILE (audit.py)
+# ---------------------------------------------------------------------------
+def _acct(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except accounts.AccountError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
+@app.post("/api/student/signup")
+def student_signup(body: StudentSignupRequest, request: Request):
+    _check_rate(request)
+    return _acct(accounts.student_signup, body.name, body.username, body.password, body.cls, body.roll, body.school, ip=_ip(request))
+
+
+@app.post("/api/student/login")
+def student_login(body: StudentLoginRequest, request: Request):
+    _check_rate(request)
+    return _acct(accounts.student_login, body.username, body.password, ip=_ip(request))
+
+
+@app.post("/api/admin/login")
+def admin_login(body: AdminLoginRequest, request: Request):
+    _check_rate(request)
+    return _acct(accounts.admin_login, body.username, body.password, ip=_ip(request))
+
+
+@app.post("/api/account/password")
+def change_own_password(body: PasswordChangeRequest, request: Request):
+    _check_rate(request)
+    return _acct(accounts.change_password, _bearer(request), body.old_password, body.new_password, ip=_ip(request))
+
+
+@app.get("/api/admin/overview")
+def admin_overview(request: Request):
+    # Admin sees EVERYTHING in numbers: accounts, study activity, NIDAN, class list, logins, log events.
+    _check_admin(request)
+    acc = {r: accounts.list_accounts(r) for r in ("teacher", "student", "admin")}
+    act = students.overview(include_sample=False)["summary"]
+    reps = nidan.list_reports()
+    logs = audit.recent(2000)
+    day = time.time() - 86400
+    return {
+        "accounts": {r: {"total": len(v), "active": sum(1 for x in v if x.get("status", "active") == "active")} for r, v in acc.items()},
+        "students_by_class": {str(c): sum(1 for x in acc["student"] if x.get("cls") == c) for c in range(6, 13)},
+        "activity": act,
+        "nidan": {"reports": len(reps), "rechecked": sum(1 for r in reps if r.get("recheck"))},
+        "roster": len(roster.list_students()),
+        "google_logins": users.overview()["total"],
+        "last_24h": {k: sum(1 for x in logs if x.get("at", 0) > day and x.get("event") == k) for k in ("login", "login_failed", "signup")},
+        "log_entries": len(logs),
+    }
+
+
+@app.get("/api/admin/accounts/{role}")
+def admin_accounts(role: str, request: Request):
+    _check_admin(request)
+    if role not in accounts.COLL:
+        raise HTTPException(404, "Unknown role.")
+    return {"accounts": accounts.list_accounts(role)}
+
+
+@app.post("/api/admin/accounts/{role}/{ident}/status")
+def admin_set_status(role: str, ident: str, body: AdminStatusRequest, request: Request):
+    adm = _check_admin(request)
+    if role not in accounts.COLL:
+        raise HTTPException(404, "Unknown role.")
+    return _acct(accounts.set_status, role, ident, body.status, by=adm["id"], ip=_ip(request))
+
+
+@app.post("/api/admin/accounts/{role}/{ident}/password")
+def admin_reset_password(role: str, ident: str, body: AdminResetRequest, request: Request):
+    adm = _check_admin(request)
+    if role not in accounts.COLL:
+        raise HTTPException(404, "Unknown role.")
+    return _acct(accounts.reset_password, role, ident, body.new_password, by=adm["id"], ip=_ip(request))
+
+
+@app.delete("/api/admin/accounts/{role}/{ident}")
+def admin_delete(role: str, ident: str, request: Request):
+    adm = _check_admin(request)
+    if role not in accounts.COLL:
+        raise HTTPException(404, "Unknown role.")
+    if not _acct(accounts.delete_account, role, ident, by=adm["id"], ip=_ip(request)):
+        raise HTTPException(404, "Account nahi mila.")
+    return {"deleted": ident}
+
+
+@app.get("/api/admin/logs")
+def admin_logs(request: Request, event: str = "", limit: int = 300):
+    _check_admin(request)
+    return {"logs": audit.recent(max(1, min(limit, 2000)), event)}
+
+
+@app.get("/api/admin/logs.csv")
+def admin_logs_csv(request: Request):
+    # The LOG FILE: every logged event as a CSV download (opens in Excel / Google Sheets).
+    adm = _check_admin(request)
+    audit.log_event("log_download", adm["id"], "admin", "", "", _ip(request))
+    return Response(audit.to_csv(audit.recent(5000)), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="vidya-log.csv"'})
 
 
 @app.get("/api/users")

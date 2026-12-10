@@ -80,6 +80,7 @@ still protected by the server's `TEACHER_PIN`.
 - Login screen: 🎒 Student (name + class + roll) · 👩‍🏫 Teacher (email + password, Login / Naya account) · 🚪 Bina account (all features).
 - Teacher accounts live in Firestore `teacher_accounts` (password = PBKDF2-SHA256 hash + salt). The server returns a signed token (7 days); every teacher API checks it (students are refused, deleted teachers lose access at once). The Teacher PIN still works for guests.
 - Token signing key: `APP_SECRET` in Vercel (optional; otherwise derived from `TEACHER_PIN`). Keep it the same on all deploys.
+- **Admins** (fixed in `backend/app/accounts.py` → `ADMINS`): kanak, rahul, kaushal, ankit. First login with the default password forces a new one — each admin should log in once *before* the demo and set their own password. Admin page: `/admin`. Log file: Admin → 📜 Log file → ⬇️ CSV.
 - Google sign-in stays as an extra button: it needs **Firebase console → Authentication → Get started → Google ON** once. (The API route returns `BILLING_NOT_ENABLED` on the free plan; the console route is free.)
 - **Class manage karo** (dashboard): students + parent contacts (SMS / call / WhatsApp from the teacher's phone). **Teacher database** panel: list / remove teacher accounts.
 - Test data: the dashboard switch "🧪 Sample (test) data" shows labelled sample students + worksheets; nothing is saved.

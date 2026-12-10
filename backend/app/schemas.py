@@ -213,3 +213,37 @@ class TeacherSignupRequest(BaseModel):
 class TeacherLoginRequest(BaseModel):
     email: str = Field(min_length=5, max_length=120)
     password: str = Field(min_length=1, max_length=100)
+
+
+class StudentSignupRequest(BaseModel):
+    """Student registration in VIDYA's own student database (accounts.py)."""
+    name: str = Field(min_length=1, max_length=60)
+    username: str = Field(min_length=3, max_length=40)
+    password: str = Field(min_length=6, max_length=100)
+    cls: int = Field(ge=1, le=12)
+    roll: str = Field(default="", max_length=20)
+    school: str = Field(default="", max_length=80)
+
+
+class StudentLoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=40)
+    password: str = Field(min_length=1, max_length=100)
+
+
+class AdminLoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=40)
+    password: str = Field(min_length=1, max_length=100)
+
+
+class PasswordChangeRequest(BaseModel):
+    """Change your OWN password (token from login). Admins must do this on first login."""
+    old_password: str = Field(min_length=1, max_length=100)
+    new_password: str = Field(min_length=8, max_length=100)
+
+
+class AdminStatusRequest(BaseModel):
+    status: Literal["active", "disabled"]
+
+
+class AdminResetRequest(BaseModel):
+    new_password: str = Field(min_length=6, max_length=100)

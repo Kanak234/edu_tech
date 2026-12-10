@@ -673,3 +673,51 @@ def test_teacher_accounts_rbac():
     assert client.get("/api/students", headers=B).status_code in (401, 503)
     assert client.post("/api/teacher/signup", json={"name": "Y", "email": "bad", "password": "secret12"}).status_code == 422
     assert client.post("/api/teacher/signup", json={"name": "Y", "email": "a@b.co", "password": "123"}).status_code == 422
+
+
+def test_admin_student_registration_and_audit_log():
+    import uuid
+    from app import accounts
+    # ---- only the 4 named admins exist; default password works ONCE and must be changed ----
+    assert client.post("/api/admin/login", json={"username": "hacker", "password": "admin@123"}).status_code == 401
+    name = "ankit"
+    r = client.post("/api/admin/login", json={"username": name, "password": "admin@123"})
+    if r.status_code == 200:  # fresh store: first login with the default password
+        assert r.json()["must_change"] is True
+        tok = r.json()["token"]
+        A = {"Authorization": "Bearer " + tok}
+        assert client.get("/api/admin/overview", headers=A).status_code == 401  # blocked until password changed
+        assert client.post("/api/account/password", headers=A, json={"old_password": "admin@123", "new_password": "admin@123"}).status_code == 422
+        assert client.post("/api/account/password", headers=A, json={"old_password": "admin@123", "new_password": "NewStrong#2026"}).status_code == 200
+        assert client.post("/api/admin/login", json={"username": name, "password": "admin@123"}).status_code == 401
+    tok = client.post("/api/admin/login", json={"username": name, "password": "NewStrong#2026"}).json()["token"]
+    A = {"Authorization": "Bearer " + tok}
+    # ---- student registration + login ----
+    u = f"ravi{uuid.uuid4().hex[:5]}"
+    s = client.post("/api/student/signup", json={"name": "Ravi", "username": u, "password": "pass1234", "cls": 8, "roll": "12"})
+    assert s.status_code == 200 and s.json()["role"] == "student"
+    assert client.post("/api/student/signup", json={"name": "R", "username": u, "password": "pass1234", "cls": 8}).status_code == 409
+    assert client.post("/api/student/signup", json={"name": "R", "username": "bad name", "password": "pass1234", "cls": 8}).status_code == 422
+    S = {"Authorization": "Bearer " + client.post("/api/student/login", json={"username": u, "password": "pass1234"}).json()["token"]}
+    assert client.get("/api/students", headers=S).status_code in (401, 503)       # student ≠ teacher
+    assert client.get("/api/admin/overview", headers=S).status_code == 401        # student ≠ admin
+    # ---- admin sees everything + controls accounts ----
+    ov = client.get("/api/admin/overview", headers=A).json()
+    assert ov["accounts"]["student"]["total"] >= 1 and ov["accounts"]["admin"]["total"] >= 1
+    assert any(x["id"] == u for x in client.get("/api/admin/accounts/student", headers=A).json()["accounts"])
+    assert client.get("/api/students", headers=A).status_code == 200                  # admin can open teacher pages
+    assert client.post(f"/api/admin/accounts/student/{u}/status", headers=A, json={"status": "disabled"}).status_code == 200
+    assert client.post("/api/student/login", json={"username": u, "password": "pass1234"}).status_code == 403
+    assert client.post(f"/api/admin/accounts/student/{u}/status", headers=A, json={"status": "active"}).status_code == 200
+    assert client.post(f"/api/admin/accounts/student/{u}/password", headers=A, json={"new_password": "reset999"}).status_code == 200
+    assert client.post("/api/student/login", json={"username": u, "password": "reset999"}).status_code == 200
+    assert client.delete(f"/api/admin/accounts/admin/{name}", headers=A).status_code == 403   # admins can't be deleted
+    assert client.delete(f"/api/admin/accounts/student/{u}", headers=A).status_code == 200
+    # ---- the log file ----
+    logs = client.get("/api/admin/logs", headers=A).json()["logs"]
+    events = {l["event"] for l in logs}
+    assert {"signup", "login", "login_failed", "disable", "password_reset", "delete"} <= events
+    assert all("password" not in (l.get("detail") or "").lower() or l["event"].startswith("password") for l in logs)
+    csv = client.get("/api/admin/logs.csv", headers=A)
+    assert csv.status_code == 200 and csv.text.startswith("time (IST),event")
+    assert set(accounts.ADMINS) == {"kanak", "rahul", "kaushal", "ankit"}

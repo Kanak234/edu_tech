@@ -624,3 +624,17 @@ input:focus, select:focus { box-shadow: 0 0 0 3px rgba(184, 67, 31, 0.2); }
 }
 /* Phones: the header wraps to 3 rows — let it scroll away instead of covering a third of the screen */
 @media (max-width: 600px) { .header { position: static; } }
+
+/* ---------- 🛡️ Admin page (AdminPage.jsx) ---------- */
+.alert-ok { background: #e7f4ea; border-color: #9fcfab; color: #1f5f32; }
+.btn-danger { color: #a3261b; border-color: #e3a29b; }
+.admin-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.7rem; margin-top: 1rem; }
+.admin-stat { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.9rem 1rem; border: 1px solid var(--line, #d9d2c3); border-radius: 12px; background: var(--card, #fffdf8); }
+.admin-stat strong { font-family: Fraunces, Georgia, serif; font-size: 1.9rem; line-height: 1; }
+.admin-classes { margin-top: 0.5rem; }
+.admin-search { width: 100%; margin-bottom: 0.7rem; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.admin-table th, .admin-table td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--line, #e5dfd2); vertical-align: top; }
+.admin-table tr.is-off td { opacity: 0.55; }
+.admin-actions { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+.role-grid:has(> :nth-child(3)) { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }

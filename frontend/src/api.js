@@ -48,9 +48,14 @@ async function teacherHeaders(pin) {
   if (pin) return { 'X-Teacher-Pin': pin }
   try {
     const s = JSON.parse(localStorage.getItem('vidya.session.v2') || 'null')
-    if (s?.role === 'teacher' && s.token) return { Authorization: `Bearer ${s.token}` }
+    if ((s?.role === 'teacher' || s?.role === 'admin') && s.token) return { Authorization: `Bearer ${s.token}` }
   } catch { /* no session */ }
   return {}
+}
+
+// Admin calls always use the admin's token (never a PIN).
+function adminHeaders() {
+  try { const s = JSON.parse(localStorage.getItem('vidya.session.v2') || 'null'); return s?.token ? { Authorization: `Bearer ${s.token}` } : {} } catch { return {} }
 }
 
 const json = (data) => ({
@@ -97,6 +102,21 @@ export const api = {
   // Teacher database (own teacher accounts) — teacher-only list + remove.
   teacherAccounts: async (pin) => request('/api/teachers', { headers: await teacherHeaders(pin) }),
   removeTeacherAccount: async (pin, email) => request(`/api/teachers/${encodeURIComponent(email)}`, { method: 'DELETE', headers: await teacherHeaders(pin) }),
+  // 🛡️ Admin (accounts.py + audit.py): overview, all accounts, control, the log file
+  adminOverview: () => request('/api/admin/overview', { headers: adminHeaders() }),
+  adminAccounts: (role) => request(`/api/admin/accounts/${role}`, { headers: adminHeaders() }),
+  adminStatus: (role, id, status) => request(`/api/admin/accounts/${role}/${encodeURIComponent(id)}/status`, { ...json({ status }), headers: { 'Content-Type': 'application/json', ...adminHeaders() } }),
+  adminReset: (role, id, newPassword) => request(`/api/admin/accounts/${role}/${encodeURIComponent(id)}/password`, { ...json({ new_password: newPassword }), headers: { 'Content-Type': 'application/json', ...adminHeaders() } }),
+  adminDelete: (role, id) => request(`/api/admin/accounts/${role}/${encodeURIComponent(id)}`, { method: 'DELETE', headers: adminHeaders() }),
+  adminLogs: (event = '') => request(`/api/admin/logs?limit=300${event ? `&event=${encodeURIComponent(event)}` : ''}`, { headers: adminHeaders() }),
+  // download the log file (CSV) with the admin token, then save it in the browser
+  adminLogFile: async () => {
+    const res = await fetch(apiUrl('/api/admin/logs.csv'), { headers: adminHeaders() })
+    if (!res.ok) throw new Error(`Log file download failed (${res.status})`)
+    const url = URL.createObjectURL(await res.blob())
+    const a = Object.assign(document.createElement('a'), { href: url, download: `vidya-log-${new Date().toISOString().slice(0, 10)}.csv` })
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
+  },
   roster: async (pin) => request('/api/roster', { headers: await teacherHeaders(pin) }),
   addStudent: async (pin, data) => request('/api/roster', { ...json(data), headers: { 'Content-Type': 'application/json', ...(await teacherHeaders(pin)) } }),
   removeStudent: async (pin, id) => request(`/api/roster/${encodeURIComponent(id)}`, { method: 'DELETE', headers: await teacherHeaders(pin) }),

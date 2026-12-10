@@ -1,5 +1,6 @@
 // auth.js — login for VIDYA, with ROLES (RBAC):
-//   🎒 Student  — name + class (+ roll no), saved to the class list; or Google.
+//   🛡️ Admin    — only 4 team admins (kanak, rahul, kaushal, ankit); control students + teachers + log file.
+//   🎒 Student  — own account (username + password, class, roll); or Google.
 //   👩‍🏫 Teacher — VIDYA's OWN teacher account (email + password, checked by our server, accounts.py);
 //                or Google. The server gives a signed token; teacher pages + class data use it.
 //   🚪 "Bina account ke shuru karo" (guest) — EVERY page works; class data asks the Teacher PIN.
@@ -39,7 +40,7 @@ const PIN_KEY = 'vidya.pin'          // Teacher dashboard PIN (guests only) — 
 export function getSession() {
   try {
     const s = JSON.parse(localStorage.getItem(SESSION) || 'null')
-    return s && ['student', 'teacher', 'guest'].includes(s.role) ? s : null // no valid role → show login again
+    return s && ['student', 'teacher', 'admin', 'guest'].includes(s.role) ? s : null // no valid role → show login again
   } catch { return null }
 }
 
@@ -94,11 +95,45 @@ export async function teacherLogin(email, password) {
   saveSession({ role: 'teacher', mode: 'password', name: b.name, email: b.email, photo: '', token: b.token })
 }
 
-// 🎒 Student: name + class (+ roll) → saved in the class activity list (student.js → /api/activity).
-export function studentLogin({ name, cls, roll }) {
+// 🎒 Student: own account (username + password) in VIDYA's student database. Also fills the local
+// student record (name + class) so study activity reaches the teacher's class view.
+function studentSession(b) {
+  const label = b.roll ? `${b.name} (${b.roll})` : b.name
+  saveStudent(label, b.cls)
+  saveSession({ role: 'student', mode: 'password', name: label, email: '', photo: '', cls: b.cls, token: b.token, username: b.username })
+}
+// ⚡ "Jaldi shuru": name + class only, no password — progress stays on this phone.
+export function studentQuick({ name, cls, roll }) {
   const label = roll ? `${name.trim()} (${roll.trim()})` : name.trim()
   saveStudent(label, cls)
-  saveSession({ role: 'student', mode: 'student', name: label, email: '', photo: '', cls: Number(cls) || null })
+  saveSession({ role: 'student', mode: 'quick', name: label, email: '', photo: '', cls: Number(cls) })
+}
+export async function studentSignup({ name, username, password, cls, roll, school }) {
+  studentSession(await post('/api/student/signup', { name, username, password, cls: Number(cls), roll, school }))
+}
+export async function studentLogin(username, password) {
+  studentSession(await post('/api/student/login', { username, password }))
+}
+
+// 🛡️ Admin: only the 4 team admins (server list). First login with the default password →
+// mustChange = true → the app shows ONLY the "change password" screen until it is changed.
+export async function adminLogin(username, password) {
+  const b = await post('/api/admin/login', { username, password })
+  saveSession({ role: 'admin', mode: 'password', name: b.name, email: '', photo: '', token: b.token, username: b.username, mustChange: !!b.must_change })
+}
+
+// Change your OWN password (any account with a token). Clears the admin's mustChange flag.
+export async function changePassword(oldPassword, newPassword) {
+  const s = getSession()
+  const res = await fetch(apiUrl('/api/account/password'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s?.token || ''}` },
+    body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }),
+  }).catch(() => null)
+  if (!res) throw new Error('Server se baat nahi ho pa rahi.')
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Naya password kam se kam 8 akshar ka ho.')
+  saveSession({ ...s, mustChange: false })
 }
 
 // React hook: re-renders when someone logs in / out (any component).
@@ -214,5 +249,5 @@ export async function logout() {
 // Token for teacher APIs (api.js adds "Authorization: Bearer …"). null for students / guests.
 export function teacherToken() {
   const s = getSession()
-  return s?.role === 'teacher' ? s.token || null : null
+  return s?.role === 'teacher' || s?.role === 'admin' ? s.token || null : null
 }

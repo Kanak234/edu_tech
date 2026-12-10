@@ -11,6 +11,8 @@ import Home from './pages/Home.jsx'
 import NotFound from './pages/NotFound.jsx'
 import { Privacy, Terms } from './pages/Legal.jsx'
 // Login with roles (student / teacher / bina account) — see auth.js + components/LoginGate.jsx
+import AdminPage from './pages/AdminPage.jsx'
+import { ChangePassword } from './components/ChangePassword.jsx'
 import LoginGate from './components/LoginGate.jsx'
 import { logout, useSession } from './auth.js'
 
@@ -83,7 +85,7 @@ function ConsentBanner() {
 }
 
 // Header chip: who is logged in, as what role + Logout ("Login" for people without an account).
-const ROLE_LABEL = { teacher: '👩‍🏫 Teacher', student: '🎒 Student', guest: '🚪 Bina account' }
+const ROLE_LABEL = { admin: '🛡️ Admin', teacher: '👩‍🏫 Teacher', student: '🎒 Student', guest: '🚪 Bina account' }
 function UserChip({ session }) {
   const label = session.name ? session.name.split(' ')[0] : session.email || ''
   return (
@@ -110,12 +112,27 @@ function TeacherOnly({ session, children }) {
   )
 }
 
+// /admin for anyone else: a friendly note (the SERVER refuses non-admin tokens anyway).
+function AdminOnly() {
+  return (
+    <div className="card center-card">
+      <h2>🛡️ Ye section sirf VIDYA admins ke liye hai</h2>
+      <p className="muted">Logout karke "Admin" chuno aur admin username se login karo.</p>
+      <Link className="btn btn-primary" to="/">Home par jao</Link>
+    </div>
+  )
+}
+
 export default function App() {
   const { t } = useUiLang()
   const session = useSession()
   const { pathname } = useLocation()
   // FIRST SCREEN: no session yet → role + login (or "bina account"). Privacy/Terms stay readable.
   if (!session && !['/privacy', '/terms'].includes(pathname)) return <LoginGate />
+  // Admin with the default password → ONLY the change-password screen until it is changed.
+  if (session?.role === 'admin' && session.mustChange) {
+    return <div className="login-wrap"><div className="login-card"><ChangePassword forced /></div></div>
+  }
   const isStudent = session?.role === 'student'
   return (
     <div className="app">
@@ -134,6 +151,7 @@ export default function App() {
           <NavLink to="/map">{t('nav.map')}</NavLink>
           {/* Teacher tab hidden for students (RBAC) */}
           {!isStudent && <NavLink to="/nidan">{t('nav.teacher')}</NavLink>}
+          {session?.role === 'admin' && <NavLink to="/admin">🛡️ Admin</NavLink>}
         </nav>
         <LangToggle />
         <LowDataToggle />
@@ -153,6 +171,7 @@ export default function App() {
             <Route path="/dashboard" element={session ? <TeacherOnly session={session}><Dashboard /></TeacherOnly> : <Dashboard />} />
             {/* Revise section removed (Dec 2026) — old links land on Home */}
             <Route path="/progress" element={<Navigate to="/" replace />} />
+            <Route path="/admin" element={session?.role === 'admin' ? <AdminPage /> : <AdminOnly />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="*" element={<NotFound />} />
