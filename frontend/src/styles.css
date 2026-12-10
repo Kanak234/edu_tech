@@ -616,3 +616,11 @@ input:focus, select:focus { box-shadow: 0 0 0 3px rgba(184, 67, 31, 0.2); }
 .tab.active { background: var(--text); color: var(--card); }
 /* buttons floating on the dark 3D stage: light chips so they stay readable */
 .sim-controls-overlay .btn { background: rgba(255, 253, 248, 0.94); color: var(--text); border-color: var(--text); box-shadow: none; backdrop-filter: none; }
+/* Phones: the lesson's tabs (Visual memory first) come BEFORE the summary + doubt box,
+   so the picture story is the first thing a student sees without scrolling. */
+@media (max-width: 900px) {
+  .lesson-grid { display: flex; flex-direction: column; gap: 1rem; }
+  .lesson-grid > .lesson-side { order: 2; position: static; }
+}
+/* Phones: the header wraps to 3 rows — let it scroll away instead of covering a third of the screen */
+@media (max-width: 600px) { .header { position: static; } }

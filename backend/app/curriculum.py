@@ -197,6 +197,7 @@ TOPICS: list[dict[str, Any]] = [
     _t(12, "Maths", "Linear Programming", None, "Optimise a linear objective function subject to linear constraints | The optimum lies at a corner point of the feasible region"),
     _t(12, "Maths", "Probability", None, "Conditional probability P(A|B) = P(A ∩ B) / P(B) | Bayes' theorem updates probabilities using new evidence"),
     _t(12, "Computer Science", "Searching and Trees", "bst", "Binary search on sorted data takes O(log n) steps | In a binary search tree, left keys < node < right keys"),
+    _t(12, "Computer Science", "Stack and Queue", "stack", "A stack is LIFO: push and pop happen only at the top (undo button, browser back) | A queue is FIFO: enqueue at the rear, dequeue from the front (ticket line, printer jobs)"),
     # ------------------- Social Science, Class 6–12 -------------------
     _t(6, "Social Science", "Locating Places on the Earth (Maps)", None, "Latitudes run east–west and measure distance north/south of the Equator; longitudes run north–south from the Prime Meridian | Maps use a scale, directions and symbols; the globe is a true model of the Earth", "2010"),
     _t(6, "Social Science", "Oceans and Continents", None, "There are seven continents and five oceans; the Pacific is the largest ocean | About 71% of Earth's surface is covered by water", "2010"),
@@ -309,6 +310,14 @@ LAB_MAP: dict[str, tuple[str, dict[str, float]]] = {
     "Arithmetic Progressions": ("sequence", {"kind": 0, "a": 3, "d": 4}),
     "Sequences and Series": ("sequence", {"kind": 1, "a": 1, "d": 2, "n": 8}),
     "Integers": ("sequence", {"kind": 0, "a": -8, "d": 2, "n": 9}),
+    # Class 11–12 maths that had no picture before (added 10 Dec evening)
+    "Sets, Relations and Functions": ("venn", {}),
+    "Permutations and Combinations": ("probability", {"kind": 3, "rolls": 640}),
+    "Binomial Theorem": ("probability", {"kind": 3, "rolls": 1280}),
+    "Matrices and Determinants": ("vectors", {"mode": 1}),
+    "Vectors and 3D Geometry": ("vectors", {"mode": 0}),
+    "Integrals": ("grapher", {"mode": 3, "a": -0.5, "b": 2, "c": 1, "tangent": 3}),
+    "Differential Equations": ("grapher", {"mode": 4, "a": 0.3, "c": 1}),
 }
 for _t_ in TOPICS:
     if not _t_["lab"] and _t_["title"] in LAB_MAP:

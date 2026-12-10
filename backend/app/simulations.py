@@ -298,13 +298,13 @@ SIM_CATALOG: dict[str, dict[str, Any]] = {
     "grapher": {
         "subject": "Maths", "classes": "Class 7–12", "title": "Graph of an Equation",
         "subjects": ["maths", "linear equation", "polynomial", "quadratic", "coordinate geometry", "graph", "derivative", "tangent"],
-        "description": "Mode 0: line y = ax + c; mode 1: parabola y = ax² + bx + c with roots, vertex and tangent; mode 2: pair of lines and their meeting point.",
+        "description": "Mode 0: line y = ax + c; 1: parabola with roots, vertex and tangent; 2: pair of lines and their meeting point; 3: area under the curve (integral); 4: growth/decay y = c·e^(ax) with slope field (differential equation).",
         "params": {
-            "mode": ["Graph (0 line, 1 parabola, 2 pair of lines)", 0, 2, 1, 1, ""],
+            "mode": ["Graph (0 line, 1 parabola, 2 pair of lines, 3 area/integral, 4 growth e^ax)", 0, 4, 1, 1, ""],
             "a": ["a (slope / x² coefficient)", -3, 3, 0.1, 1, ""],
             "b": ["b (x coefficient / line-2 value)", -6, 6, 0.1, -2, ""],
             "c": ["c (constant)", -6, 6, 0.1, -3, ""],
-            "tangent": ["Tangent at x =", -6, 6, 0.1, 2, ""],
+            "tangent": ["Tangent at x = / area up to x =", -6, 6, 0.1, 2, ""],
         },
     },
     "ph": {
@@ -340,9 +340,9 @@ SIM_CATALOG: dict[str, dict[str, Any]] = {
     "probability": {
         "subject": "Maths", "classes": "Class 9–12", "title": "Probability: Dice & Coins",
         "subjects": ["maths", "probability", "statistics", "dice", "coin", "frequency"],
-        "description": "Roll dice or toss coins many times; a 3D bar chart shows experimental vs theoretical probability.",
+        "description": "Roll dice or toss coins many times; a 3D bar chart shows experimental vs theoretical probability; 6-coin mode shows the binomial (nCr) pattern.",
         "params": {
-            "kind": ["Experiment (0 coin, 1 die, 2 two dice)", 0, 2, 1, 2, ""],
+            "kind": ["Experiment (0 coin, 1 die, 2 two dice, 3 heads in 6 coins)", 0, 3, 1, 2, ""],
             "rolls": ["Number of trials", 10, 2000, 10, 300, ""],
             "seed": ["Random seed", 1, 99, 1, 7, ""],
         },
@@ -358,7 +358,38 @@ SIM_CATALOG: dict[str, dict[str, Any]] = {
             "n": ["Number of terms n", 3, 15, 1, 8, ""],
         },
     },
+    "vectors": {
+        "subject": "Maths", "classes": "Class 12", "title": "Vectors & Matrices",
+        "subjects": ["maths", "vector", "dot product", "cross product", "3d geometry", "matrix", "determinant"],
+        "description": "Mode 0: two 3D vectors with sum, dot and cross product; mode 1: a 2×2 matrix turning the unit square into a parallelogram whose area is the determinant.",
+        "params": {
+            "mode": ["View (0 vectors, 1 matrix)", 0, 1, 1, 0, ""],
+            "ax": ["a: x", -5, 5, 0.5, 4, ""], "ay": ["a: y", -5, 5, 0.5, 1, ""], "az": ["a: z", -5, 5, 0.5, 0, ""],
+            "bx": ["b: x", -5, 5, 0.5, 1, ""], "by": ["b: y", -5, 5, 0.5, 3, ""], "bz": ["b: z", -5, 5, 0.5, 1, ""],
+            "m11": ["Matrix a", -3, 3, 0.1, 2, ""], "m12": ["Matrix b", -3, 3, 0.1, 1, ""],
+            "m21": ["Matrix c", -3, 3, 0.1, 0.5, ""], "m22": ["Matrix d", -3, 3, 0.1, 1.5, ""],
+        },
+    },
+    "venn": {
+        "subject": "Maths", "classes": "Class 11", "title": "Sets — Venn Diagram",
+        "subjects": ["maths", "sets", "venn diagram", "union", "intersection", "complement"],
+        "description": "Two sets A and B in U with dots for elements; shows union, intersection, difference and n(A ∪ B) = n(A) + n(B) − n(A ∩ B).",
+        "params": {
+            "a": ["n(A)", 0, 30, 1, 14, ""], "b": ["n(B)", 0, 30, 1, 10, ""],
+            "both": ["n(A ∩ B)", 0, 30, 1, 4, ""], "u": ["n(U)", 1, 60, 1, 30, ""],
+        },
+    },
+    "stack": {
+        "subject": "Computer Science", "classes": "Class 12", "title": "Stack & Queue",
+        "subjects": ["computer science", "stack", "queue", "lifo", "fifo", "data structure", "push", "pop"],
+        "description": "Push/pop on a stack of blocks (LIFO) or enqueue/dequeue in a queue (FIFO), with the operation log.",
+        "params": {
+            "mode": ["Structure (0 stack, 1 queue)", 0, 1, 1, 0, ""],
+            "items": ["Items (move to push / pop)", 0, 12, 1, 4, ""],
+        },
+    },
 }
+
 
 
 

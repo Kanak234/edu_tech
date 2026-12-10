@@ -90,7 +90,7 @@ def test_sanitize_rejects_unknown_template():
 def test_health_and_catalog():
     assert client.get("/api/health").json()["status"] == "ok"
     catalog = client.get("/api/simulations").json()
-    assert len(catalog) == 30 and catalog["dna"]["subject"] == "Biology" and catalog["reaction"]["subject"] == "Chemistry" and catalog["pendulum"]["params"]["length"]["max"] == 4
+    assert len(catalog) == 33 and catalog["dna"]["subject"] == "Biology" and catalog["reaction"]["subject"] == "Chemistry" and catalog["pendulum"]["params"]["length"]["max"] == 4
 
 
 TOPIC = "c9-scie-motion"
@@ -623,3 +623,13 @@ def test_new_labs_in_catalog_and_topics_mapped():
     for title, (lab, params) in curriculum.LAB_MAP.items():
         assert all(k in simulations.SIM_CATALOG[lab]["params"] for k in params), title
     assert sum(1 for t in curriculum.TOPICS if t["lab"]) >= 130
+
+
+def test_every_maths_chapter_has_a_visual_lab():
+    # Maths is fully visual: every chapter opens a 3D lab (graphs, trig circle, solids, sets, vectors, integrals …)
+    from app import curriculum, simulations
+    maths = [t for t in curriculum.TOPICS if t["subject"] == "Maths"]
+    assert maths and all(t["lab"] in simulations.SIM_CATALOG for t in maths)
+    titles = {t["title"]: t for t in curriculum.TOPICS}
+    assert titles["Trigonometry"]["lab"] == "angles" and titles["Integrals"]["lab_params"]["mode"] == 3
+    assert titles["Stack and Queue"]["lab"] == "stack"

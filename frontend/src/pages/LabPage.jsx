@@ -1,4 +1,4 @@
-// LabPage.jsx — all 30 3D labs in one place (also our offline stage backup).
+// LabPage.jsx — all 33 3D labs in one place (also our offline stage backup).
 // Subject tabs (Physics / Chemistry / Biology / …) filter the list; class levels 6–12 are shown on every lab.
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -22,7 +22,7 @@ export default function LabPage() {
     <div className="page">
       <p className="eyebrow">3D Lab · Class 6–12 + college</p>
       <h1>Dekho aur yaad rakho</h1>
-      <p className="lead">Maths, physics, chemistry, biology, geography, astronomy and DSA — 30 labs. Move the sliders and watch the picture and the numbers change. Drag to rotate, scroll to zoom.</p>
+      <p className="lead">Maths, physics, chemistry, biology, geography, astronomy and DSA — 33 labs. Move the sliders and watch the picture and the numbers change. Drag to rotate, scroll to zoom.</p>
       <div className="tabs subject-tabs" role="tablist">
         {subjects.map((s) => (
           <button key={s} role="tab" aria-selected={subject === s} className={`tab ${subject === s ? 'active' : ''}`} onClick={() => setSubject(s)}>

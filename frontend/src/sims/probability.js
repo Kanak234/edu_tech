@@ -1,7 +1,9 @@
 // probability.js — Roll dice (or toss coins) many times and watch the 3D bar chart grow.
 // Experimental probability (what happened) slowly gets close to theoretical probability (what should).
 // VISUAL MEMORY: "few rolls = bumpy bars, many rolls = bars settle at the true chance".
-// Topics: Statistics (9), Statistics and Probability (10, 11), Probability (12).
+// Kind 3 = toss 6 coins, count heads → the BINOMIAL pattern: bars follow Pascal's row 1 6 15 20 15 6 1 (= ⁶Cₖ).
+// Topics: Statistics (9), Statistics and Probability (10, 11), Probability (12),
+//         Permutations and Combinations (11), Binomial Theorem (11).
 import * as THREE from 'three'
 import { fmt, mulberry32 } from './common.js'
 import { clear, label, mat } from './kit.js'
@@ -15,9 +17,12 @@ export default {
     let p, bars, counts, outcomes, done, rand, timer
 
     // possible results: 1 coin (H/T), 1 die (1–6) or 2 dice (sum 2–12)
-    const space = (kind) => (kind === 0 ? ['H', 'T'] : kind === 1 ? [1, 2, 3, 4, 5, 6] : [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-    const theory = (kind, o) => (kind === 0 ? 1 / 2 : kind === 1 ? 1 / 6 : (6 - Math.abs(7 - o)) / 36)
-    const roll = (kind) => (kind === 0 ? (rand() < 0.5 ? 'H' : 'T') : kind === 1 ? 1 + Math.floor(rand() * 6) : 2 + Math.floor(rand() * 6) + Math.floor(rand() * 6))
+    const C = (n, k) => { let r = 1; for (let i = 1; i <= k; i++) r = (r * (n - i + 1)) / i; return r }  // nCk
+    const space = (kind) => (kind === 0 ? ['H', 'T'] : kind === 1 ? [1, 2, 3, 4, 5, 6] : kind === 2 ? [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [0, 1, 2, 3, 4, 5, 6])
+    const theory = (kind, o) => (kind === 0 ? 1 / 2 : kind === 1 ? 1 / 6 : kind === 2 ? (6 - Math.abs(7 - o)) / 36 : C(6, o) / 64)
+    const roll = (kind) => (kind === 0 ? (rand() < 0.5 ? 'H' : 'T') : kind === 1 ? 1 + Math.floor(rand() * 6)
+      : kind === 2 ? 2 + Math.floor(rand() * 6) + Math.floor(rand() * 6)
+        : Array.from({ length: 6 }, () => (rand() < 0.5 ? 1 : 0)).reduce((x, y) => x + y, 0))  // heads in 6 tosses
 
     function build(params) {
       p = { ...params }
@@ -63,13 +68,13 @@ export default {
       readouts() {
         const kind = Math.round(p.kind)
         const best = outcomes.reduce((a, b) => (counts[b] > counts[a] ? b : a), outcomes[0])
-        const pick = kind === 2 ? 7 : outcomes[0]
+        const pick = kind === 2 ? 7 : kind === 3 ? 3 : outcomes[0]
         return [
           ['Rolls done', `${done} / ${Math.round(p.rolls)}`],
           ['Most frequent', `${best} (${counts[best]} times)`],
           [`P(${pick}) experimental`, fmt(counts[pick] / Math.max(1, done), 3)],
           [`P(${pick}) theoretical`, fmt(theory(kind, pick), 3)],
-          ['Rule', 'more trials → closer to theory'],
+          kind === 3 ? ['Binomial: P(k heads) = ⁶Cₖ / 2⁶', "Pascal's row 1 6 15 20 15 6 1"] : ['Rule', 'more trials → closer to theory'],
         ]
       },
       legend: [['#38bdf8', 'what happened (experimental)'], ['#fbbf24', 'what chance says (theoretical)']],

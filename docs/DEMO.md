@@ -6,9 +6,10 @@
 
 ## Theme (10 Dec): VISUAL MEMORY — "Dekho. Samjho. Yaad rakho."
 Every chapter opens on a **picture story** (memory palace: each idea is a picture in a room of your own house),
-then the **3D lab** of that chapter (30 labs, 137 of 192 chapters), then notes/quiz. Show: Class 6 "Exploring Magnets" →
+then the **3D lab** of that chapter (33 labs, 145 of 193 chapters — **all 52 maths chapters**), then notes/quiz. Show: Class 6 "Exploring Magnets" →
 Visual memory → 🧠 Test karo (recall from pictures) → "Ise 3D Lab mein chala kar dekho" (field lines, like/unlike poles).
-Maths wow: Class 10 "Trigonometry" opens the unit circle (sin = height, cos = shadow); "Quadratic Equations" opens the grapher.
+Maths wow: Class 10 "Trigonometry" opens the unit circle (sin = height, cos = shadow); "Quadratic Equations" opens the grapher;
+Class 12 "Integrals" shows the area as strips; "Matrices" shows det = area of the stretched square.
 
 ## The one line
 **"Baaki apps jawab dete hain. VIDYA pehle dhoondhta hai bachcha galti *kyun* kar raha hai, usi galti ko theek karwata hai, aur prove karta hai ki gap bhara — Diagnose → Fix → Verify."**
