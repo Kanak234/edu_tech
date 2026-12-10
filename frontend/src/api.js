@@ -68,8 +68,9 @@ export const api = {
     request('/api/topic', json({ topic_id: topicId, language, refresh }), 55000),
   // Instant pack from the syllabus key points + auto quiz (no AI) — used when the AI times out.
   offlinePack: (topicId, language) => request('/api/topic', json({ topic_id: topicId, language, offline: true }), 15000),
-  askDoubt: (lessonId, question, language) =>
-    request('/api/doubt', json({ lesson_id: lessonId, question, language })),
+  // mode 'guided' = Seekho mode (first step + guiding question instead of the full answer)
+  askDoubt: (lessonId, question, language, mode = 'answer') =>
+    request('/api/doubt', json({ lesson_id: lessonId, question, language, mode })),
   // Teacher PIN (if the school set one) travels in a header, never in the URL.
   // Teacher-only live check of every AI model (uses a little quota, so it needs the PIN).
   aiCheck: (pin) => request('/api/health?deep=1', { headers: { 'X-Teacher-Pin': pin } }),
@@ -78,6 +79,8 @@ export const api = {
   // NIDAN Gap Fix: save the child's practice score (AFTER) next to the worksheet score (BEFORE).
   recheck: (id, { correct, total, first_try }) =>
     request(`/api/nidan/reports/${encodeURIComponent(id)}/recheck`, json({ correct, total, first_try })),
+  // Teacher-only: who logged in (Google / email) and as which role — from Firestore "users".
+  users: (pin) => request('/api/users', { headers: { 'X-Teacher-Pin': pin } }),
   nidanReports: (pin) => request('/api/nidan/reports', { headers: pin ? { 'X-Teacher-Pin': pin } : {} }),
   deleteReport: (id, pin) =>
     request(`/api/nidan/reports/${encodeURIComponent(id)}`, { method: 'DELETE', headers: pin ? { 'X-Teacher-Pin': pin } : {} }),

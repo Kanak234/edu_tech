@@ -67,6 +67,7 @@ export default function Dashboard() {
       <p className="eyebrow">Teacher dashboard</p>
       <h1>Class learning gaps</h1>
       <AiCheck pin={pin} />
+      <LoginsPanel pin={pin} />
       <StudentsPanel pin={pin} />
       <h2 className="section-title">🩺 NIDAN worksheet diagnoses</h2>
       {reports.length === 0 ? (
@@ -167,6 +168,35 @@ function AiCheck({ pin }) {
           </li>
           {res.storage_error && <li className="muted small">Firebase error: {res.storage_error}</li>}
         </ul>
+      )}
+    </details>
+  )
+}
+
+// Teacher-only: everyone who signed in with Google / email (Firestore "users"), split by role.
+// WHY: shows the class (and the jury) that every login really lands in the Firebase database.
+function LoginsPanel({ pin }) {
+  const [d, setD] = useState(null)
+  useEffect(() => { api.users(pin).then(setD).catch(() => setD(null)) }, [pin])
+  if (!d) return null
+  return (
+    <details className="card" open={d.total > 0}>
+      <summary>🔐 Logins (Firebase) — {d.total} · 🎒 {d.counts.student} students · 👩‍🏫 {d.counts.teacher} teachers</summary>
+      {d.total === 0 ? <p className="muted small">Abhi tak koi Google / email login nahi hua.</p> : (
+        <div className="table-wrap">
+          <table className="items">
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Method</th><th>Last login</th></tr></thead>
+            <tbody>
+              {d.users.slice(0, 50).map((u, i) => (
+                <tr key={i}>
+                  <td>{u.name || '—'}</td><td>{u.email || '—'}</td><td>{u.role}</td>
+                  <td>{u.provider === 'google.com' ? 'Google' : 'Email link'}</td>
+                  <td>{u.last_login ? new Date(u.last_login * 1000).toLocaleString() : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </details>
   )

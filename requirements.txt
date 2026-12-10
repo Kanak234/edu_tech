@@ -5,3 +5,6 @@ pydantic>=2.7
 python-multipart>=0.0.9
 google-genai>=1.0
 google-cloud-firestore>=2.16
+# Login: verify Firebase ID tokens with Google's public keys (users.py)
+google-auth>=2.29
+requests>=2.31

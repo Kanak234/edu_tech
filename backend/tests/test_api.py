@@ -520,3 +520,42 @@ def test_student_activity_and_teacher_overview(teacher_pin):
     assert d2["summary"]["students"] == d["summary"]["students"] + 4
     assert d2["summary"]["real_students"] == d["summary"]["real_students"]
     assert all("(sample)" in s["name"] for s in d2["students"] if s["sample"])
+
+
+def test_login_saves_user_with_role(monkeypatch, teacher_pin):
+    from app import users
+    claims = {"user_id": "uid123", "name": "Kanak", "email": "k@example.com", "picture": "",
+              "firebase": {"sign_in_provider": "google.com"}}
+    monkeypatch.setattr(users, "verify_token", lambda tok: claims)
+    r = client.post("/api/login", json={"id_token": "x" * 40, "role": "teacher", "sid": "abcdefgh12"})
+    assert r.status_code == 200, r.text
+    assert r.json()["role"] == "teacher" and r.json()["logins"] == 1
+    r = client.post("/api/login", json={"id_token": "x" * 40, "role": "student"})
+    assert r.json()["logins"] == 2 and r.json()["role"] == "student"
+    ov = client.get("/api/users", headers=T).json()
+    assert ov["counts"]["student"] >= 1 and any(u["email"] == "k@example.com" for u in ov["users"])
+    assert client.get("/api/users").status_code == 401  # emails need the teacher PIN
+    assert client.post("/api/login", json={"id_token": "x" * 40, "role": "admin"}).status_code == 422
+
+
+def test_login_rejects_bad_token():
+    # Real verifier, fake token -> 401 (or 503 when no Firebase project is configured). Never 200.
+    r = client.post("/api/login", json={"id_token": "not-a-real-token-" * 3, "role": "student"})
+    assert r.status_code in (401, 503)
+
+
+def test_doubt_guided_mode_uses_socratic_prompt(monkeypatch):
+    # Seekho mode: the prompt must forbid the final answer; the response says mode=guided.
+    from app import curriculum, lecture
+    seen = {}
+    def fake(parts, schema, temperature=0.3):
+        seen["prompt"] = parts[-1]
+        return {"answer": "First step", "timestamp_sec": -1, "follow_up": "What is 1 ten?"}
+    monkeypatch.setattr(gemini, "generate_json", fake)
+    monkeypatch.setattr(lecture, "get_lesson", lambda _id: {"id": "L1", "title": "T", "key_concepts": [], "notes": [], "summary": "s", "source": "gemini"})
+    r = client.post("/api/doubt", json={"lesson_id": "L1", "question": "why borrow?", "mode": "guided"})
+    assert r.status_code == 200, r.text
+    assert r.json()["mode"] == "guided" and "Do NOT give the final answer" in seen["prompt"]
+    r = client.post("/api/doubt", json={"lesson_id": "L1", "question": "why borrow?"})
+    assert r.json()["mode"] == "answer" and "Do NOT give the final answer" not in seen["prompt"]
+    assert client.post("/api/doubt", json={"lesson_id": "L1", "question": "why?", "mode": "cheat"}).status_code == 422

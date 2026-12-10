@@ -30,9 +30,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import curriculum, lecture, nidan
+from . import curriculum, lecture, nidan, users
 from .config import settings
-from .schemas import ActivityRequest, DoubtRequest, RecheckRequest, RegionRequest, TopicRequest
+from .schemas import ActivityRequest, DoubtRequest, LoginRequest, RecheckRequest, RegionRequest, TopicRequest
 from .simulations import catalog_for_client
 from .storage import FirestoreStore, SafeStore, get_store
 
@@ -56,9 +56,13 @@ app.add_middleware(
 # Content-Security-Policy (SEC-07): the browser may load code only from our own site; styles/fonts
 # also from Google Fonts; data only from our API and the Time Map border files on GitHub.
 # The SAME policy is set for the static site in vercel.json — keep the two in sync.
-CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; "
-       "connect-src 'self' https://raw.githubusercontent.com; worker-src 'self'; manifest-src 'self'; "
+# Google login (Firebase Auth) needs: apis.google.com script, the Firebase auth APIs, the
+# <project>.firebaseapp.com sign-in frame/popup, and Google profile photos.
+CSP = ("default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://lh3.googleusercontent.com; "
+       "connect-src 'self' https://raw.githubusercontent.com https://identitytoolkit.googleapis.com "
+       "https://securetoken.googleapis.com https://www.googleapis.com; "
+       "frame-src https://*.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; "
        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'")
 
 
@@ -153,7 +157,7 @@ def simulations():
 def ask_doubt(body: DoubtRequest, request: Request):
     _check_rate(request)
     try:
-        return lecture.ask_doubt(body.lesson_id, body.question, body.language)
+        return lecture.ask_doubt(body.lesson_id, body.question, body.language, body.mode)
     except lecture.LectureError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
 
@@ -265,6 +269,23 @@ def delete_nidan_report(report_id: str, request: Request, x_teacher_pin: str | N
     if not nidan.delete_report(report_id):
         raise HTTPException(404, "Report not found.")
     return {"deleted": report_id}
+
+
+@app.post("/api/login")
+def login_route(body: LoginRequest, request: Request):
+    # Login screen: Firebase ID token -> verified here -> users/{uid} in Firestore (see users.py).
+    _check_rate(request)
+    try:
+        return users.login(body.id_token, body.role, body.sid)
+    except users.LoginError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
+@app.get("/api/users")
+def users_overview(request: Request, x_teacher_pin: str | None = Header(default=None)):
+    # Teacher dashboard: who logged in (students / teachers). Emails are personal data → PIN only.
+    _check_teacher_pin(x_teacher_pin, request)
+    return users.overview()
 
 
 @app.post("/api/activity")

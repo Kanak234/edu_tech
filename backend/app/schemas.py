@@ -91,6 +91,9 @@ class DoubtRequest(BaseModel):
     lesson_id: str = Field(max_length=200)
     question: str = Field(min_length=3, max_length=400)
     language: Language = "english"
+    # "guided" = Seekho mode (idea from Gemini Guided Learning / Khanmigo): the AI gives the first
+    # step + a hint question instead of the full answer, so the student thinks before reading it.
+    mode: Literal["answer", "guided"] = "answer"
 
 
 class DoubtAI(BaseModel):
@@ -168,3 +171,11 @@ class RecheckRequest(BaseModel):
     correct: int = Field(ge=0, le=20)
     total: int = Field(ge=1, le=20)
     first_try: int = Field(default=0, ge=0, le=20)  # solved without the hint = surer learning
+
+
+class LoginRequest(BaseModel):
+    """Login screen -> server. id_token = Firebase ID token (verified on the server, see users.py).
+    role = what the user picked under "Aap kaun hain?". sid = this browser's random study id (optional)."""
+    id_token: str = Field(min_length=20, max_length=4096)
+    role: Literal["student", "teacher"]
+    sid: str = Field(default="", pattern=r"^([a-z0-9]{8,40})?$")

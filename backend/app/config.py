@@ -51,6 +51,9 @@ class Settings:
     # Option B (Google Cloud bonus marks): Vertex AI using the Cloud Run service account.
     use_vertex: bool = field(default_factory=lambda: _flag("USE_VERTEX_AI"))
     gcp_project: str = field(default_factory=lambda: os.getenv("GOOGLE_CLOUD_PROJECT", "").strip())
+    # Firebase Authentication project (whose login tokens we accept). Empty = the Firestore
+    # service account's project, then GOOGLE_CLOUD_PROJECT. See users.py.
+    firebase_project_id: str = field(default_factory=lambda: os.getenv("FIREBASE_PROJECT_ID", "").strip())
     gcp_location: str = field(default_factory=lambda: os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1").strip())
     # Model name is configurable because Google renames/upgrades models often —
     # if a model is retired we change one env var instead of the code.

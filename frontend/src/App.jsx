@@ -2,7 +2,7 @@
 // footer, consent notice, and the list of routes (which URL shows which page).
 // Heavy pages (3D) are lazy-loaded so the home page opens fast on slow internet.
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { NavLink, Route, Routes, Link, Navigate } from 'react-router-dom'
+import { NavLink, Route, Routes, Link, Navigate, useLocation } from 'react-router-dom'
 import { api } from './api.js'
 import { giveConsent, hasConsent } from './progress.js'
 import { isLowData, setLowData } from './settings.js'
@@ -10,6 +10,9 @@ import { setUiLang, useUiLang } from './i18n.js'
 import Home from './pages/Home.jsx'
 import NotFound from './pages/NotFound.jsx'
 import { Privacy, Terms } from './pages/Legal.jsx'
+// Login (role first: student / teacher) — see auth.js + components/LoginGate.jsx
+import LoginGate from './components/LoginGate.jsx'
+import { logout, useSession } from './auth.js'
 
 const LessonPage = lazy(() => import('./pages/LessonPage.jsx'))
 const NidanPage = lazy(() => import('./pages/NidanPage.jsx'))
@@ -79,8 +82,38 @@ function ConsentBanner() {
   )
 }
 
+// Header chip: who is logged in + Logout. Guests see "Guest" and can log in from here.
+function UserChip({ session }) {
+  const label = session.name ? session.name.split(' ')[0] : session.mode === 'guest' ? 'Guest' : session.email
+  return (
+    <span className="user-chip">
+      {session.photo ? <img src={session.photo} alt="" referrerPolicy="no-referrer" /> : <span aria-hidden="true">{session.role === 'teacher' ? '👩‍🏫' : '🎒'}</span>}
+      <span className="user-name">{label} · {session.role === 'teacher' ? 'Teacher' : 'Student'}</span>
+      <button className="link-btn small" onClick={logout}>{session.mode === 'guest' ? 'Login' : 'Logout'}</button>
+    </span>
+  )
+}
+
+// Teacher-only pages. A student who opens /nidan or /dashboard sees a short note instead.
+// (UI access only — the dashboard's data is still protected on the server by the Teacher PIN.)
+function TeacherOnly({ session, children }) {
+  if (session.role === 'teacher') return children
+  return (
+    <div className="card center-card">
+      <h2>👩‍🏫 Ye section teachers ke liye hai</h2>
+      <p className="muted">Aap Student ke roop mein logged in ho. Teacher ho toh logout karke "Teacher" chuno.</p>
+      <Link className="btn btn-primary" to="/">Home par jao</Link>
+    </div>
+  )
+}
+
 export default function App() {
   const { t } = useUiLang()
+  const session = useSession()
+  const { pathname } = useLocation()
+  // FIRST SCREEN: no session yet → role + login. Privacy/Terms stay readable without login.
+  if (!session && !['/privacy', '/terms'].includes(pathname)) return <LoginGate />
+  const isTeacher = session?.role === 'teacher'
   return (
     <div className="app">
       <header className="header">
@@ -96,11 +129,13 @@ export default function App() {
           <NavLink to="/learn">{t('nav.study')}</NavLink>
           <NavLink to="/lab">{t('nav.lab')}</NavLink>
           <NavLink to="/map">{t('nav.map')}</NavLink>
-          <NavLink to="/nidan">{t('nav.teacher')}</NavLink>
+          {/* Teacher tab only for teachers (role chosen on the login screen) */}
+          {isTeacher && <NavLink to="/nidan">{t('nav.teacher')}</NavLink>}
         </nav>
         <LangToggle />
         <LowDataToggle />
         <StatusBadge />
+        {session && <UserChip session={session} />}
       </header>
 
       <main className="main">
@@ -111,8 +146,8 @@ export default function App() {
             <Route path="/lab" element={<LabPage />} />
             <Route path="/learn" element={<LearnPage />} />
             <Route path="/map" element={<MapPage />} />
-            <Route path="/nidan" element={<NidanPage />} />
-            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/nidan" element={session ? <TeacherOnly session={session}><NidanPage /></TeacherOnly> : <Navigate to="/" />} />
+            <Route path="/dashboard" element={session ? <TeacherOnly session={session}><Dashboard /></TeacherOnly> : <Navigate to="/" />} />
             {/* Revise section removed (Dec 2026) — old links land on Home */}
             <Route path="/progress" element={<Navigate to="/" replace />} />
             <Route path="/privacy" element={<Privacy />} />

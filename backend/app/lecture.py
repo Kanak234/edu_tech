@@ -153,7 +153,7 @@ def _offline_answer(lesson: dict, question: str, source: str) -> dict[str, Any]:
     return {"answer": answer, "timestamp_sec": -1, "follow_up": "", "source": source}
 
 
-def ask_doubt(lesson_id: str, question: str, language: str = "english") -> dict[str, Any]:
+def ask_doubt(lesson_id: str, question: str, language: str = "english", mode: str = "answer") -> dict[str, Any]:
     from . import curriculum  # lazy import (curriculum imports this module)
 
     lesson = get_lesson(lesson_id) or curriculum.get_topic_pack(lesson_id)
@@ -171,7 +171,20 @@ def ask_doubt(lesson_id: str, question: str, language: str = "english") -> dict[
     if not lesson or lesson.get("source") == "demo" or settings.force_demo or not settings.ai_configured:
         return _offline_answer(lesson, question, "demo")
 
-    prompt = (f"A student studying this chapter asks: \"{question}\"\n"
+    if mode == "guided":
+        # SEEKHO MODE (learning science, as in Gemini Guided Learning / Khanmigo): do NOT hand over
+        # the answer. Give the first step only and ask the student one guiding question, so the
+        # student does the thinking. The student can still tap "Poora jawab dikhao" (answer mode).
+        prompt = (f"A student studying this chapter asks: \"{question}\"\n"
+                  "Act as a Socratic tutor. Do NOT give the final answer. In `answer`, write at most "
+                  "3 short sentences: what the question is really asking, the ONE idea from the chapter "
+                  "needed, and the first small step. In `follow_up`, ask ONE simple guiding question the "
+                  "student can answer to reach the next step. Simple everyday words, plain text only. "
+                  "Set timestamp_sec to -1. "
+                  f"{LANGUAGE_RULES.get(language, LANGUAGE_RULES['english'])}")
+    else:
+        prompt = None
+    prompt = prompt or (f"A student studying this chapter asks: \"{question}\"\n"
               "Answer like a patient teacher using the chapter's own explanation and examples. "
               "Keep it SHORT and EASY: at most 5 short sentences, simple everyday words, one small "
               "real-life example, no jargon (if a term is needed, explain it in brackets). "
@@ -191,4 +204,4 @@ def ask_doubt(lesson_id: str, question: str, language: str = "english") -> dict[
     source = source.replace("gemini", raw.pop("_provider", "gemini"))
     return {"answer": str(raw.get("answer") or "")[:2000],
             "timestamp_sec": -1,  # no video any more
-            "follow_up": str(raw.get("follow_up") or "")[:300], "source": source}
+            "follow_up": str(raw.get("follow_up") or "")[:300], "source": source, "mode": mode}
