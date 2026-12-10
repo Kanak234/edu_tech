@@ -56,14 +56,21 @@ if firebase projects:list --json 2>/dev/null | jq -e --arg p "$P" '.result[]? | 
   ok "Firebase already on $P"
 else
   if ! OUT="$(firebase projects:addfirebase "$P" 2>&1)"; then
+    # The project list can miss a project that IS already a Firebase project (then "add" fails too).
+    # If its Firebase apps can be listed, Firebase is on — carry on instead of stopping.
+    if firebase apps:list WEB --project "$P" >/dev/null 2>&1; then
+      ok "Firebase already on $P (checked via its apps)"
+    else
     echo "$OUT" | tail -5
     warn "Google refused to add Firebase from the command line. Usual reason: this account never accepted the Firebase terms."
     echo "   FIX (1 minute, browser, account $ACCOUNT):"
     echo "     https://console.firebase.google.com/  →  'Create a project'  →  'Add Firebase to Google Cloud project'"
     echo "     →  choose $P  →  accept terms  →  Analytics OFF  →  Continue.   Then run this same command again."
     exit 1
+    fi
+  else
+    ok "Firebase added to $P"
   fi
-  ok "Firebase added to $P"
 fi
 
 # ---------- 4. web app + its public config ----------
