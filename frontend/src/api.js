@@ -42,9 +42,15 @@ async function request(path, options = {}, timeoutMs = 0) {
   return body
 }
 
-// Headers for teacher-only calls: the Teacher PIN (class data is protected by the PIN only — no roles).
+// Headers for teacher-only calls (RBAC): the signed-in TEACHER's token (server checks it), else the
+// Teacher PIN (guests). Session is read straight from localStorage to avoid importing auth.js here.
 async function teacherHeaders(pin) {
-  return pin ? { 'X-Teacher-Pin': pin } : {}
+  if (pin) return { 'X-Teacher-Pin': pin }
+  try {
+    const s = JSON.parse(localStorage.getItem('vidya.session.v1') || 'null')
+    if (s?.role === 'teacher' && s.token) return { Authorization: `Bearer ${s.token}` }
+  } catch { /* no session */ }
+  return {}
 }
 
 const json = (data) => ({
@@ -88,6 +94,9 @@ export const api = {
   users: async (pin) => request('/api/users', { headers: await teacherHeaders(pin) }),
   // sample=true adds labelled SAMPLE worksheets (test data, never saved)
   // "Class manage karo" (Teacher PIN): class list with parent contacts.
+  // Teacher database (own teacher accounts) — teacher-only list + remove.
+  teacherAccounts: async (pin) => request('/api/teachers', { headers: await teacherHeaders(pin) }),
+  removeTeacherAccount: async (pin, email) => request(`/api/teachers/${encodeURIComponent(email)}`, { method: 'DELETE', headers: await teacherHeaders(pin) }),
   roster: async (pin) => request('/api/roster', { headers: await teacherHeaders(pin) }),
   addStudent: async (pin, data) => request('/api/roster', { ...json(data), headers: { 'Content-Type': 'application/json', ...(await teacherHeaders(pin)) } }),
   removeStudent: async (pin, id) => request(`/api/roster/${encodeURIComponent(id)}`, { method: 'DELETE', headers: await teacherHeaders(pin) }),

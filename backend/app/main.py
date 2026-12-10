@@ -30,10 +30,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import curriculum, lecture, nidan, roster, users
+from . import accounts, curriculum, lecture, nidan, roster, users
 from .config import settings
 from .schemas import (ActivityRequest, DoubtRequest, LoginRequest, RecheckRequest, RegionRequest,
-                      RosterStudentRequest, TopicRequest)
+                      RosterStudentRequest, TeacherLoginRequest, TeacherSignupRequest, TopicRequest)
 from .simulations import catalog_for_client
 from .storage import FirestoreStore, SafeStore, get_store
 
@@ -51,7 +51,7 @@ app.add_middleware(
     # Anchored regex: only our "vidya-" names on Google's own hosting domains, nothing else.
     allow_origin_regex=r"https://vidya-[a-z0-9-]{1,40}\.(web\.app|firebaseapp\.com)",
     allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=["Content-Type", "X-Teacher-Pin"],
+    allow_headers=["Content-Type", "X-Teacher-Pin", "Authorization"],
 )
 
 
@@ -242,9 +242,14 @@ def _teacher_ok(pin: str | None) -> bool:
 
 
 def _check_teacher_pin(pin: str | None, request: Request | None = None) -> None:
-    """FAIL CLOSED (security report SEC-01): if no strong TEACHER_PIN is set on the server, the
-    children's reports stay locked for everybody — never open by default. (No roles: the PIN is the
-    only key to the class data.)"""
+    """RBAC gate for every teacher API. Allowed if EITHER:
+      1. Authorization: Bearer <VIDYA teacher token> from a teacher account (accounts.py) — checked on
+         the server, so a student cannot open class data even by calling the API directly; OR
+      2. the school's Teacher PIN in X-Teacher-Pin (guests / old way).
+    FAIL CLOSED (SEC-01): without a token, a strong TEACHER_PIN must be set on the server."""
+    auth = (request.headers.get("authorization", "") if request is not None else "").strip()
+    if auth.lower().startswith("bearer ") and accounts.is_teacher_token(auth[7:].strip()):
+        return
     if len(settings.teacher_pin) < MIN_PIN_LEN:
         raise HTTPException(503, f"Teacher dashboard is locked: the server has no TEACHER_PIN (min {MIN_PIN_LEN} characters) yet.")
     if not _teacher_ok(pin):
@@ -286,7 +291,7 @@ def login_route(body: LoginRequest, request: Request):
     # Login screen: Firebase ID token -> verified here -> users/{uid} in Firestore (see users.py).
     _check_rate(request)
     try:
-        return users.login(body.id_token, body.sid)
+        return users.login(body.id_token, body.sid, body.role)
     except users.LoginError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
 
@@ -312,6 +317,42 @@ def roster_delete(student_id: str, request: Request, x_teacher_pin: str | None =
     if not roster.delete_student(student_id):
         raise HTTPException(404, "Student not found.")
     return {"deleted": student_id}
+
+
+# ---------------------------------------------------------------------------
+# Teacher accounts = VIDYA's own teacher database (accounts.py). Works without Firebase Auth.
+# ---------------------------------------------------------------------------
+@app.post("/api/teacher/signup")
+def teacher_signup(body: TeacherSignupRequest, request: Request):
+    _check_rate(request)  # spam protection
+    try:
+        return accounts.signup(body.name, body.email, body.password, body.school)
+    except accounts.AccountError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
+@app.post("/api/teacher/login")
+def teacher_login(body: TeacherLoginRequest, request: Request):
+    _check_rate(request)  # wrong passwords count against the rate limit (slows guessing)
+    try:
+        return accounts.login(body.email, body.password)
+    except accounts.AccountError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
+@app.get("/api/teachers")
+def teachers_list(request: Request, x_teacher_pin: str | None = Header(default=None)):
+    # Teacher database (no password hashes ever leave the server). Teacher-only.
+    _check_teacher_pin(x_teacher_pin, request)
+    return {"teachers": accounts.list_teachers()}
+
+
+@app.delete("/api/teachers/{email}")
+def teachers_delete(email: str, request: Request, x_teacher_pin: str | None = Header(default=None)):
+    _check_teacher_pin(x_teacher_pin, request)
+    if not accounts.delete_teacher(email):
+        raise HTTPException(404, "Teacher not found.")
+    return {"deleted": email}
 
 
 @app.get("/api/users")

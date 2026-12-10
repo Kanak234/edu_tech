@@ -1,35 +1,52 @@
-// LoginGate.jsx — the first screen: "Continue with Google" / "Continue with email" / skip.
-// No roles (removed 10 Dec): login only tells the class WHO is studying; the teacher's class data
-// is protected by the Teacher PIN on the server.
-// WHY A SKIP BUTTON: on stage Wi-Fi can fail or a popup can be blocked — the app must never be stuck
-// behind a login. Without login, progress stays on this phone.
-// FLOW: signInGoogle()/sendEmailLink()/continueAsGuest() (auth.js) → session saved → App re-renders.
+// LoginGate.jsx — first screen with ROLES (RBAC):
+//   1. "Aap kaun hain?" → 🎒 Student · 👩‍🏫 Teacher   (+ a big "Bina account ke shuru karo" button)
+//   2. Student → name + class (+ roll no) → start.   (Google optional)
+//      Teacher → Login | Naya account with email + password → VIDYA's own teacher database (server).
+//                (Google optional — works once Google sign-in is switched ON in the Firebase console)
+// WHY OWN TEACHER LOGIN: it needs no Firebase setting, so it works today on every deploy.
+// WHY "BINA ACCOUNT": on stage Wi-Fi or Google can fail — the demo must never be stuck behind a login.
+// FLOW: auth.js (teacherLogin / teacherSignup / studentLogin / signInGoogle / continueAsGuest) → App re-renders.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { authEnabled, completeEmailLinkIfAny, continueAsGuest, sendEmailLink, signInGoogle } from '../auth.js'
+import {
+  authEnabled, completeEmailLinkIfAny, continueAsGuest, signInGoogle, studentLogin, teacherLogin, teacherSignup,
+} from '../auth.js'
+
+const ROLES = [
+  { id: 'student', icon: '🎒', title: 'Student', hi: 'Main padhta / padhti hoon', note: 'Chapters, visual memory, 3D lab, quiz' },
+  { id: 'teacher', icon: '👩‍🏫', title: 'Teacher', hi: 'Main padhata / padhati hoon', note: 'Sab kuch + NIDAN, class dashboard, parents' },
+]
 
 export default function LoginGate() {
-  const [email, setEmail] = useState('')
-  const [busy, setBusy] = useState('')     // '', 'google', 'email', 'link'
+  const [role, setRole] = useState('')
+  const [tab, setTab] = useState('login')        // teacher: 'login' | 'signup'
+  const [f, setF] = useState({ name: '', cls: '', roll: '', email: '', password: '', school: '' })
+  const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
-  const [sent, setSent] = useState(false)  // email link sent → "check your inbox"
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
 
-  // Opened from the emailed link? Finish the login automatically.
-  useEffect(() => {
-    setBusy('link')
-    completeEmailLinkIfAny().catch((e) => setError(e.message)).finally(() => setBusy(''))
-  }, [])
+  // Opened from an emailed sign-in link (Firebase)? finish it.
+  useEffect(() => { completeEmailLinkIfAny().catch((e) => setError(e.message)) }, [])
 
-  const google = async () => {
-    setError(''); setBusy('google')
-    try { await signInGoogle() } catch (e) { setError(e.message) } finally { setBusy('') }
+  const run = async (what, fn) => {
+    setError(''); setBusy(what)
+    try { await fn() } catch (e) { setError(e.message) } finally { setBusy('') }
   }
-  const mail = async (e) => {
+  const student = (e) => {
     e.preventDefault()
-    if (!/^\S+@\S+\.\S+$/.test(email)) { setError('Sahi email likho.'); return }
-    setError(''); setBusy('email')
-    try { await sendEmailLink(email.trim()); setSent(true) } catch (err) { setError(err.message) } finally { setBusy('') }
+    if (!f.name.trim() || !f.cls) { setError('Apna naam aur class chuno.'); return }
+    studentLogin({ name: f.name, cls: f.cls, roll: f.roll })
   }
+  const teacher = (e) => {
+    e.preventDefault()
+    if (!/^\S+@\S+\.\S+$/.test(f.email)) { setError('Sahi email likho.'); return }
+    if (f.password.length < 6) { setError('Password kam se kam 6 akshar ka ho.'); return }
+    if (tab === 'signup' && !f.name.trim()) { setError('Apna naam likho.'); return }
+    run('teacher', () => (tab === 'signup'
+      ? teacherSignup({ name: f.name, email: f.email, password: f.password, school: f.school })
+      : teacherLogin(f.email, f.password)))
+  }
+  const google = () => run('google', () => signInGoogle(role))
 
   return (
     <div className="login-wrap">
@@ -39,50 +56,96 @@ export default function LoginGate() {
           <span className="brand-name">VIDYA</span>
         </div>
 
-        {sent ? (
-          <>
-            <h1 id="login-title" className="login-title">📩 Email check karo</h1>
-            <p className="muted login-sub">
-              <strong>{email}</strong> par login link bheja hai. Usi phone/laptop par link kholo — login apne aap ho jayega.
-            </p>
-            <button className="link-btn" onClick={() => setSent(false)}>← Doosra email</button>
-          </>
-        ) : (
+        {!role && (
           <>
             <h1 id="login-title" className="login-title">Dekho. Samjho. Yaad rakho.</h1>
-            <p className="muted login-sub">Class 6–12 ke har chapter ki tasveeron wali yaad aur 3D lab.</p>
+            <p className="muted login-sub">Aap kaun hain?</p>
+            <div className="role-grid">
+              {ROLES.map((r) => (
+                <button key={r.id} className="role-card" onClick={() => { setRole(r.id); setError('') }}>
+                  <span className="role-icon" aria-hidden="true">{r.icon}</span>
+                  <strong>{r.title}</strong>
+                  <span className="small">{r.hi}</span>
+                  <span className="muted small">{r.note}</span>
+                </button>
+              ))}
+            </div>
+            <div className="login-or"><span>OR</span></div>
+            <button className="btn btn-primary btn-block" onClick={continueAsGuest}>🚪 Bina account ke shuru karo</button>
+            <p className="muted small" style={{ marginTop: '0.5rem' }}>Saare features chalenge. Teacher dashboard ke liye school ka Teacher PIN lagega.</p>
+          </>
+        )}
 
+        {role === 'student' && (
+          <>
+            <h1 id="login-title" className="login-title">🎒 Student login</h1>
+            <p className="muted login-sub"><button className="link-btn" onClick={() => setRole('')}>← Wapas</button></p>
+            <form className="login-email" onSubmit={student}>
+              <label htmlFor="s-name" className="sr-only">Naam</label>
+              <input id="s-name" value={f.name} onChange={set('name')} placeholder="Apna naam *" maxLength={40} autoComplete="given-name" />
+              <div className="row" style={{ flexWrap: 'nowrap' }}>
+                <label htmlFor="s-cls" className="sr-only">Class</label>
+                <select id="s-cls" value={f.cls} onChange={set('cls')}>
+                  <option value="">Class *</option>
+                  {[6, 7, 8, 9, 10, 11, 12].map((c) => <option key={c} value={c}>Class {c}</option>)}
+                </select>
+                <label htmlFor="s-roll" className="sr-only">Roll no</label>
+                <input id="s-roll" value={f.roll} onChange={set('roll')} placeholder="Roll no" maxLength={10} />
+              </div>
+              <button className="btn btn-primary btn-block">Padhai shuru karo →</button>
+            </form>
             {authEnabled && (
               <>
-                <button className="btn-google" onClick={google} disabled={!!busy}>
-                  <GoogleG />
-                  {busy === 'google' ? 'Login ho raha hai…' : 'Continue with Google'}
-                </button>
                 <div className="login-or"><span>OR</span></div>
-                <form onSubmit={mail} className="login-email">
-                  <label htmlFor="login-email" className="sr-only">Email</label>
-                  <input id="login-email" type="email" autoComplete="email" placeholder="Enter your email"
-                    value={email} onChange={(e) => setEmail(e.target.value)} maxLength={120} />
-                  <button className="btn btn-primary btn-block" disabled={!!busy || !email}>
-                    {busy === 'email' ? 'Bhej rahe hain…' : 'Continue with email'}
-                  </button>
-                </form>
+                <button className="btn-google" onClick={google} disabled={!!busy}><GoogleG />{busy === 'google' ? 'Login ho raha hai…' : 'Continue with Google'}</button>
               </>
             )}
-
-            {busy === 'link' && <p className="muted small">Login confirm ho raha hai…</p>}
-            {error && <div className="alert alert-error small" role="alert">{error}</div>}
-
-            <button className={authEnabled ? 'link-btn login-guest' : 'btn btn-primary btn-block login-guest'}
-              disabled={busy === 'google' || busy === 'email'} onClick={() => continueAsGuest()}>
-              Bina login ke shuru karo
-            </button>
           </>
+        )}
+
+        {role === 'teacher' && (
+          <>
+            <h1 id="login-title" className="login-title">👩‍🏫 Teacher</h1>
+            <p className="muted login-sub"><button className="link-btn" onClick={() => setRole('')}>← Wapas</button></p>
+            <div className="seg" role="tablist" style={{ marginBottom: '0.8rem' }}>
+              <button role="tab" aria-selected={tab === 'login'} className={tab === 'login' ? 'on' : ''} onClick={() => { setTab('login'); setError('') }}>Login</button>
+              <button role="tab" aria-selected={tab === 'signup'} className={tab === 'signup' ? 'on' : ''} onClick={() => { setTab('signup'); setError('') }}>Naya account</button>
+            </div>
+            <form className="login-email" onSubmit={teacher}>
+              {tab === 'signup' && (
+                <>
+                  <label htmlFor="t-name" className="sr-only">Naam</label>
+                  <input id="t-name" value={f.name} onChange={set('name')} placeholder="Aapka naam *" maxLength={60} autoComplete="name" />
+                  <label htmlFor="t-school" className="sr-only">School</label>
+                  <input id="t-school" value={f.school} onChange={set('school')} placeholder="School ka naam" maxLength={80} />
+                </>
+              )}
+              <label htmlFor="t-email" className="sr-only">Email</label>
+              <input id="t-email" type="email" value={f.email} onChange={set('email')} placeholder="Email *" maxLength={120} autoComplete="email" />
+              <label htmlFor="t-pass" className="sr-only">Password</label>
+              <input id="t-pass" type="password" value={f.password} onChange={set('password')} placeholder="Password * (kam se kam 6)" maxLength={100}
+                autoComplete={tab === 'signup' ? 'new-password' : 'current-password'} />
+              <button className="btn btn-primary btn-block" disabled={!!busy}>
+                {busy === 'teacher' ? 'Ruko…' : tab === 'signup' ? 'Account banao' : 'Login'}
+              </button>
+            </form>
+            {authEnabled && (
+              <>
+                <div className="login-or"><span>OR</span></div>
+                <button className="btn-google" onClick={google} disabled={!!busy}><GoogleG />{busy === 'google' ? 'Login ho raha hai…' : 'Continue with Google'}</button>
+              </>
+            )}
+          </>
+        )}
+
+        {error && <div className="alert alert-error small" role="alert">{error}</div>}
+        {role && (
+          <button className="link-btn login-guest" onClick={continueAsGuest} disabled={!!busy}>Bina account ke shuru karo</button>
         )}
 
         <p className="muted small login-legal">
           Aage badhkar aap hamari <Link to="/terms">Terms</Link> aur <Link to="/privacy">Privacy policy</Link> maante hain.
-          Login par sirf naam aur email save hota hai.
+          Teacher password kabhi save nahi hota — sirf uska surakshit hash.
         </p>
       </div>
     </div>

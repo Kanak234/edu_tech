@@ -72,7 +72,7 @@ def verify_token(id_token: str) -> dict[str, Any]:
     raise LoginError("Login could not be verified. Please sign in again.", status=401) from last
 
 
-def login(id_token: str, sid: str = "") -> dict[str, Any]:
+def login(id_token: str, sid: str = "", role: str = "student") -> dict[str, Any]:
     """Verify the token, then create/update users/{uid}. Returns the small profile the UI shows."""
     claims = verify_token(id_token)
     uid = str(claims.get("user_id") or claims.get("sub") or "")
@@ -87,13 +87,18 @@ def login(id_token: str, sid: str = "") -> dict[str, Any]:
         "email": str(claims.get("email") or "")[:120],
         "photo": str(claims.get("picture") or "")[:300],
         "provider": provider,            # "google.com" or "emailLink"/"password"
+        "role": role,                    # student | teacher (RBAC; teachers also go to the teacher database)
         "last_login": now,
         "logins": int(doc.get("logins", 0)) + 1,
     })
     if sid:
         doc["sid"] = sid  # links this account to the anonymous study activity of this browser
     store.put(COLLECTION, uid, doc)
-    return {k: doc[k] for k in ("uid", "name", "email", "photo", "provider", "logins")}
+    out = {k: doc[k] for k in ("uid", "name", "email", "photo", "provider", "logins", "role")}
+    if role == "teacher":
+        from . import accounts
+        out["token"] = accounts.google_teacher(doc["email"], doc["name"])  # teacher pages without a PIN
+    return out
 
 
 def accounts_by_sid() -> dict[str, dict[str, Any]]:
@@ -109,5 +114,5 @@ def overview(limit: int = 200) -> dict[str, Any]:
     """Teacher dashboard: who has logged in (PIN-protected route) — latest first."""
     users = get_store().list(COLLECTION, limit=limit)
     users.sort(key=lambda u: u.get("last_login", 0), reverse=True)
-    rows = [{k: u.get(k) for k in ("name", "email", "provider", "last_login", "logins")} for u in users]
+    rows = [{k: u.get(k) for k in ("name", "email", "provider", "role", "last_login", "logins")} for u in users]
     return {"total": len(users), "users": rows}

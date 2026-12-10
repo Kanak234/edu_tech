@@ -76,8 +76,10 @@ Sign-in method → **Google → Enable** (needs an OAuth client only the console
 Role (student/teacher) is chosen on the login screen and controls the UI; the teacher dashboard data is
 still protected by the server's `TEACHER_PIN`.
 
-### Login and the teacher dashboard (no roles)
-- Role-based access (student/teacher) was **removed on 10 Dec** — it made the demo harder. Login (Google / email link / skip) only records who is studying (`users/{uid}`: name, email).
-- The class dashboard (children's data, parents' numbers) is protected only by the server `TEACHER_PIN` — fail-closed if it is not set.
-- **Class manage karo** (dashboard): add students + parent name/mobile/how to reach (SMS / call / WhatsApp). The buttons open the teacher's own phone apps — no gateway, no cost; "Suno" reads the message aloud in Hindi.
+### Login with roles (RBAC) — works WITHOUT Firebase Auth
+- Login screen: 🎒 Student (name + class + roll) · 👩‍🏫 Teacher (email + password, Login / Naya account) · 🚪 Bina account (all features).
+- Teacher accounts live in Firestore `teacher_accounts` (password = PBKDF2-SHA256 hash + salt). The server returns a signed token (7 days); every teacher API checks it (students are refused, deleted teachers lose access at once). The Teacher PIN still works for guests.
+- Token signing key: `APP_SECRET` in Vercel (optional; otherwise derived from `TEACHER_PIN`). Keep it the same on all deploys.
+- Google sign-in stays as an extra button: it needs **Firebase console → Authentication → Get started → Google ON** once. (The API route returns `BILLING_NOT_ENABLED` on the free plan; the console route is free.)
+- **Class manage karo** (dashboard): students + parent contacts (SMS / call / WhatsApp from the teacher's phone). **Teacher database** panel: list / remove teacher accounts.
 - Test data: the dashboard switch "🧪 Sample (test) data" shows labelled sample students + worksheets; nothing is saved.

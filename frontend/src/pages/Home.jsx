@@ -4,6 +4,7 @@
 // FLOW: tile -> its page (Class 6–12, 3D Lab, Time Map, Teacher).
 import { Link } from 'react-router-dom'
 import { useUiLang } from '../i18n.js'
+import { getSession } from '../auth.js'
 
 // title/text below are the English originals; the screen uses i18n.js (tile.<k>.t / .d).
 // Order = how often a student needs it. `hi` = one-line Hinglish hint for Hindi-medium students.
@@ -20,6 +21,8 @@ const TILES = [
 
 export default function Home() {
   const { t: tr, lang } = useUiLang()
+  // Students don't see the teacher tile (RBAC; role from the login screen, see auth.js).
+  const isStudent = getSession()?.role === 'student'
   return (
     <div className="home">
       <section className="hero hero-simple">
@@ -29,7 +32,7 @@ export default function Home() {
       </section>
 
       <section className="tiles">
-        {TILES.map((t) => (
+        {TILES.filter((t) => !isStudent || t.to !== '/nidan').map((t) => (
           <Link key={t.to} to={t.to} className="tile card">
             <span className="tile-icon" aria-hidden="true">{t.icon}</span>
             <span className="tile-body">

@@ -186,6 +186,7 @@ class LoginRequest(BaseModel):
     """Login screen -> server. id_token = Firebase ID token (verified on the server, see users.py).
     sid = this browser's random study id (optional, links login to study activity)."""
     id_token: str = Field(min_length=20, max_length=4096)
+    role: Literal["student", "teacher"] = "student"   # chosen on the login screen (RBAC, see accounts.py)
     sid: str = Field(default="", pattern=r"^([a-z0-9]{8,40})?$")
 
 
@@ -199,3 +200,16 @@ class RosterStudentRequest(BaseModel):
     parent_phone: str = Field(default="", max_length=16, pattern=r"^(\+?91|0)?[6-9][0-9]{9}$|^$")
     contact: Literal["sms", "call", "whatsapp"] = "sms"   # how the parent prefers to be reached
     village: str = Field(default="", max_length=60)
+
+
+class TeacherSignupRequest(BaseModel):
+    """New teacher account in VIDYA's own teacher database (accounts.py). Password is hashed, never stored."""
+    name: str = Field(min_length=1, max_length=60)
+    email: str = Field(min_length=5, max_length=120, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(min_length=6, max_length=100)
+    school: str = Field(default="", max_length=80)
+
+
+class TeacherLoginRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=120)
+    password: str = Field(min_length=1, max_length=100)

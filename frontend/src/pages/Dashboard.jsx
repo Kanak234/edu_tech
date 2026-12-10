@@ -77,6 +77,7 @@ export default function Dashboard() {
       </div>
       <AiCheck pin={pin} />
       <ClassManager pin={pin} />
+      <TeachersPanel pin={pin} />
       <LoginsPanel pin={pin} />
       <StudentsPanel pin={pin} sample={sample} />
       <h2 className="section-title">🩺 NIDAN worksheet diagnoses</h2>
@@ -202,6 +203,43 @@ function LoginsPanel({ pin }) {
                   <td>{u.name || '—'}</td><td>{u.email || '—'}</td>
                   <td>{u.provider === 'google.com' ? 'Google' : 'Email link'}</td>
                   <td>{u.last_login ? new Date(u.last_login * 1000).toLocaleString() : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </details>
+  )
+}
+
+// Teacher database (own teacher accounts, accounts.py): who can open this dashboard. Teacher-only.
+// Password hashes never leave the server — only name, email, school, last login.
+function TeachersPanel({ pin }) {
+  const [d, setD] = useState(null)
+  const [error, setError] = useState('')
+  const load = () => api.teacherAccounts(pin).then(setD).catch((e) => setError(e.message))
+  useEffect(() => { load() }, [pin]) // eslint-disable-line react-hooks/exhaustive-deps
+  const remove = async (email) => {
+    if (!window.confirm(`${email} ka teacher account hatana hai? Unka login turant band ho jayega.`)) return
+    try { await api.removeTeacherAccount(pin, email); load() } catch (e) { setError(e.message) }
+  }
+  if (error) return <div className="alert alert-warn small">Teachers: {error}</div>
+  if (!d) return null
+  return (
+    <details className="card" open={d.teachers.length > 0}>
+      <summary>👩‍🏫 Teacher database — {d.teachers.length} teacher account</summary>
+      {d.teachers.length === 0 ? <p className="muted small">Abhi koi teacher account nahi. Login screen → Teacher → "Naya account".</p> : (
+        <div className="table-wrap">
+          <table className="items">
+            <thead><tr><th>Naam</th><th>Email</th><th>School</th><th>Login</th><th>Last login</th><th /></tr></thead>
+            <tbody>
+              {d.teachers.map((t) => (
+                <tr key={t.email}>
+                  <td>{t.name || '—'}</td><td>{t.email}</td><td>{t.school || '—'}</td>
+                  <td>{t.provider === 'google' ? 'Google' : 'Email + password'}</td>
+                  <td>{t.last_login ? new Date(t.last_login * 1000).toLocaleString() : ''}</td>
+                  <td><button className="link-btn small" onClick={() => remove(t.email)}>Hatao</button></td>
                 </tr>
               ))}
             </tbody>

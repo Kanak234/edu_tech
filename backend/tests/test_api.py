@@ -529,7 +529,7 @@ def test_login_saves_user(monkeypatch, teacher_pin):
     monkeypatch.setattr(users, "verify_token", lambda tok: claims)
     r = client.post("/api/login", json={"id_token": "x" * 40, "sid": "abcdefgh12"})
     assert r.status_code == 200, r.text
-    assert r.json()["logins"] == 1 and "role" not in r.json()
+    assert r.json()["logins"] == 1 and r.json()["role"] == "student" and "token" not in r.json()
     assert client.post("/api/login", json={"id_token": "x" * 40}).json()["logins"] == 2
     ov = client.get("/api/users", headers=T).json()
     assert any(u["email"] == "k@example.com" for u in ov["users"])
@@ -645,3 +645,31 @@ def test_login_accepts_vidya_firebase_project_by_default():
         assert ps[:2] == ["proj-a", "proj-b"] and "vidya-nidan-40db4" in ps and len(ps) == len(set(ps))
     finally:
         object.__setattr__(settings, "firebase_project_id", "")
+
+
+def test_teacher_accounts_rbac():
+    # Own teacher database: sign up → token → teacher APIs open without PIN; wrong password / student refused.
+    import uuid
+    email = f"t{uuid.uuid4().hex[:6]}@school.in"
+    r = client.post("/api/teacher/signup", json={"name": "Sharma ji", "email": email, "password": "secret12", "school": "GMIC"})
+    assert r.status_code == 200, r.text
+    tok = r.json()["token"]
+    assert r.json()["role"] == "teacher" and "hash" not in r.json()
+    assert client.post("/api/teacher/signup", json={"name": "X", "email": email, "password": "secret12"}).status_code == 409
+    assert client.post("/api/teacher/login", json={"email": email, "password": "wrong-pass"}).status_code == 401
+    good = client.post("/api/teacher/login", json={"email": email.upper(), "password": "secret12"})
+    assert good.status_code == 200 and good.json()["logins"] == 2
+    B = {"Authorization": "Bearer " + tok}
+    assert client.get("/api/students", headers=B).status_code in (200,)
+    lst = client.get("/api/teachers", headers=B).json()["teachers"]
+    assert any(t["email"] == email for t in lst) and all("hash" not in t and "salt" not in t for t in lst)
+    # forged / tampered tokens never pass
+    assert client.get("/api/students", headers={"Authorization": "Bearer " + tok[:-2] + "xx"}).status_code in (401, 503)
+    from app import accounts
+    stud = accounts.make_token(email, role="student")
+    assert client.get("/api/students", headers={"Authorization": "Bearer " + stud}).status_code in (401, 503)
+    # deleting the account revokes the token at once
+    assert client.delete(f"/api/teachers/{email}", headers=B).status_code == 200
+    assert client.get("/api/students", headers=B).status_code in (401, 503)
+    assert client.post("/api/teacher/signup", json={"name": "Y", "email": "bad", "password": "secret12"}).status_code == 422
+    assert client.post("/api/teacher/signup", json={"name": "Y", "email": "a@b.co", "password": "123"}).status_code == 422
