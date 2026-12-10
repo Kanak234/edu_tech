@@ -247,3 +247,10 @@ class AdminStatusRequest(BaseModel):
 
 class AdminResetRequest(BaseModel):
     new_password: str = Field(min_length=6, max_length=100)
+
+
+class ForgotPasswordRequest(BaseModel):
+    """Forgot password: role + username/email (+ optional note like "Class 8 B, roll 12")."""
+    role: Literal["student", "teacher", "admin"]
+    ident: str = Field(min_length=1, max_length=120)
+    note: str = Field(default="", max_length=120)

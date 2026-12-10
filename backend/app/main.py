@@ -33,7 +33,7 @@ from fastapi.staticfiles import StaticFiles
 from . import accounts, audit, curriculum, lecture, nidan, roster, students, users
 from .config import settings
 from .schemas import (ActivityRequest, DoubtRequest, LoginRequest, RecheckRequest, RegionRequest,
-                      AdminLoginRequest, AdminResetRequest, AdminStatusRequest, PasswordChangeRequest,
+                      AdminLoginRequest, AdminResetRequest, AdminStatusRequest, ForgotPasswordRequest, PasswordChangeRequest,
                       RosterStudentRequest, StudentLoginRequest, StudentSignupRequest, TeacherLoginRequest,
                       TeacherSignupRequest, TopicRequest)
 from .simulations import catalog_for_client
@@ -418,6 +418,27 @@ def change_own_password(body: PasswordChangeRequest, request: Request):
     return _acct(accounts.change_password, _bearer(request), body.old_password, body.new_password, ip=_ip(request))
 
 
+@app.post("/api/password/forgot")
+def forgot_password(body: ForgotPasswordRequest, request: Request):
+    # Same reply for every username → nobody can check which accounts exist.
+    _check_rate(request)
+    return accounts.forgot_password(body.role, body.ident, body.note, ip=_ip(request))
+
+
+@app.get("/api/admin/reset-requests")
+def admin_reset_requests(request: Request):
+    _check_admin(request)
+    return {"requests": accounts.reset_requests()}
+
+
+@app.delete("/api/admin/reset-requests/{req_id}")
+def admin_dismiss_request(req_id: str, request: Request):
+    adm = _check_admin(request)
+    if not accounts.dismiss_request(req_id, by=adm["id"], ip=_ip(request)):
+        raise HTTPException(404, "Request nahi mili.")
+    return {"deleted": req_id}
+
+
 @app.get("/api/admin/overview")
 def admin_overview(request: Request):
     # Admin sees EVERYTHING in numbers: accounts, study activity, NIDAN, class list, logins, log events.
@@ -436,6 +457,7 @@ def admin_overview(request: Request):
         "google_logins": users.overview()["total"],
         "last_24h": {k: sum(1 for x in logs if x.get("at", 0) > day and x.get("event") == k) for k in ("login", "login_failed", "signup")},
         "log_entries": len(logs),
+        "reset_requests": len(accounts.reset_requests()),
     }
 
 

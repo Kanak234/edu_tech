@@ -21,9 +21,9 @@ export function ChangePassword({ forced = false }) {
   return (
     <form className="login-email" onSubmit={submit} style={{ maxWidth: 380 }}>
       <h2>🔑 {forced ? 'Pehle naya password banao' : 'Password badlo'}</h2>
-      {forced && <p className="muted small">Default password sirf pehle login ke liye tha. Naya password banane ke baad hi Admin khulega.</p>}
+      {forced && <p className="muted small">Abhi wala password (default ya admin ka diya temporary) sirf ek baar ke liye hai. Apna naya password banao, phir app khulega.</p>}
       <label htmlFor="cp-old" className="sr-only">Purana password</label>
-      <input id="cp-old" type="password" value={f.old} onChange={set('old')} placeholder="Purana password" autoComplete="current-password" maxLength={100} />
+      <input id="cp-old" type="password" value={f.old} onChange={set('old')} placeholder={forced ? "Abhi wala password" : "Purana password"} autoComplete="current-password" maxLength={100} />
       <label htmlFor="cp-a" className="sr-only">Naya password</label>
       <input id="cp-a" type="password" value={f.a} onChange={set('a')} placeholder="Naya password (kam se kam 8)" autoComplete="new-password" maxLength={100} />
       <label htmlFor="cp-b" className="sr-only">Naya password dobara</label>

@@ -11,7 +11,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  completeEmailLinkIfAny, adminLogin, continueAsGuest, googleReady, signInGoogle, studentLogin, studentQuick, studentSignup, teacherLogin, teacherSignup,
+  completeEmailLinkIfAny, adminLogin, continueAsGuest, googleReady, forgotPassword, signInGoogle, studentLogin, studentQuick, studentSignup, teacherLogin, teacherSignup,
 } from '../auth.js'
 
 const ROLES = [
@@ -68,6 +68,30 @@ export default function LoginGate() {
       : teacherLogin(f.email, f.password)))
   }
   const google = () => run('google', () => signInGoogle(role))
+  // 🔑 Password bhool gaye → request goes to the Admin page (same reply for every username)
+  const [forgot, setForgot] = useState(false)
+  const [forgotMsg, setForgotMsg] = useState('')
+  const sendForgot = (e) => {
+    e.preventDefault()
+    const ident = (role === 'teacher' ? f.email : f.username).trim()
+    if (!ident) { setError(role === 'teacher' ? 'Apna email likho.' : 'Apna username likho.'); return }
+    run('forgot', async () => setForgotMsg(await forgotPassword(role, ident, f.note || '')))
+  }
+  const forgotBox = forgot ? (
+    <form className="login-email forgot-box" onSubmit={sendForgot}>
+      <strong>🔑 Password bhool gaye?</strong>
+      <span className="muted small">Request admin ke paas jayegi. Admin aapko ek temporary password batayega.</span>
+      {role === 'teacher'
+        ? <input type="email" value={f.email} onChange={set('email')} placeholder="Aapka email *" maxLength={120} aria-label="Email" />
+        : <input value={f.username} onChange={set('username')} placeholder="Aapka username *" maxLength={40} aria-label="Username" autoCapitalize="none" />}
+      <input value={f.note || ''} onChange={set('note')} placeholder="Pehchan ke liye (jaise Class 8 B, roll 12 / phone)" maxLength={120} aria-label="Note" />
+      <button className="btn btn-block" disabled={!!busy}>{busy === 'forgot' ? 'Ruko…' : 'Admin ko request bhejo'}</button>
+      {forgotMsg && <div className="alert alert-ok small" role="status">{forgotMsg}</div>}
+      <button type="button" className="link-btn small" onClick={() => { setForgot(false); setForgotMsg('') }}>← Login par wapas</button>
+    </form>
+  ) : (
+    <button type="button" className="link-btn small forgot-link" onClick={() => { setForgot(true); setError('') }}>Password bhool gaye?</button>
+  )
 
   return (
     <div className="login-wrap">
@@ -83,7 +107,7 @@ export default function LoginGate() {
             <p className="muted login-sub">Aap kaun hain?</p>
             <div className="role-grid">
               {ROLES.map((r) => (
-                <button key={r.id} className="role-card" onClick={() => { setRole(r.id); setError('') }}>
+                <button key={r.id} className="role-card" onClick={() => { setRole(r.id); setError(''); setForgot(false); setForgotMsg('') }}>
                   <span className="role-icon" aria-hidden="true">{r.icon}</span>
                   <strong>{r.title}</strong>
                   <span className="small">{r.hi}</span>
@@ -135,6 +159,7 @@ export default function LoginGate() {
                 {busy === 'student' ? 'Ruko…' : stab === 'signup' ? 'Account banao' : stab === 'quick' ? 'Padhai shuru karo →' : 'Login'}
               </button>
             </form>
+            {stab === 'login' && forgotBox}
             {stab === 'quick' && <p className="muted small">Jaldi shuru: koi password nahi, progress sirf is phone par.</p>}
             {google0 && (
               <>
@@ -156,6 +181,7 @@ export default function LoginGate() {
               <input id="a-pass" type="password" value={f.password} onChange={set('password')} placeholder="Password" maxLength={100} autoComplete="current-password" />
               <button className="btn btn-primary btn-block" disabled={!!busy}>{busy === 'admin' ? 'Ruko…' : 'Admin login'}</button>
             </form>
+            {forgotBox}
             <p className="muted small">Sirf VIDYA team ke 4 admin. Naya admin app se nahi ban sakta.</p>
           </>
         )}
@@ -186,6 +212,7 @@ export default function LoginGate() {
                 {busy === 'teacher' ? 'Ruko…' : tab === 'signup' ? 'Account banao' : 'Login'}
               </button>
             </form>
+            {tab === 'login' && forgotBox}
             {google0 && (
               <>
                 <div className="login-or"><span>OR</span></div>

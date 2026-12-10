@@ -710,14 +710,31 @@ def test_admin_student_registration_and_audit_log():
     assert client.post("/api/student/login", json={"username": u, "password": "pass1234"}).status_code == 403
     assert client.post(f"/api/admin/accounts/student/{u}/status", headers=A, json={"status": "active"}).status_code == 200
     assert client.post(f"/api/admin/accounts/student/{u}/password", headers=A, json={"new_password": "reset999"}).status_code == 200
-    assert client.post("/api/student/login", json={"username": u, "password": "reset999"}).status_code == 200
+    assert client.post("/api/student/login", json={"username": u, "password": "reset999"}).json()["must_change"] is True
     assert client.delete(f"/api/admin/accounts/admin/{name}", headers=A).status_code == 403   # admins can't be deleted
-    assert client.delete(f"/api/admin/accounts/student/{u}", headers=A).status_code == 200
+    # ---- forgot password → request on Admin page → temp password → forced change ----
+    same = client.post("/api/password/forgot", json={"role": "student", "ident": "nobody-xyz"}).json()
+    got = client.post("/api/password/forgot", json={"role": "student", "ident": u, "note": "class 8"}).json()
+    assert same["message"] == got["message"]                                                 # no account enumeration
+    reqs = client.get("/api/admin/reset-requests", headers=A).json()["requests"]
+    assert [r for r in reqs if r["account"] == u] and not [r for r in reqs if r["account"] == "nobody-xyz"]
+    assert client.post(f"/api/admin/accounts/student/{u}/password", headers=A, json={"new_password": "temp1234"}).status_code == 200
+    assert not [r for r in client.get("/api/admin/reset-requests", headers=A).json()["requests"] if r["account"] == u]
+    lg = client.post("/api/student/login", json={"username": u, "password": "temp1234"}).json()
+    assert lg["must_change"] is True
+    T = {"Authorization": "Bearer " + lg["token"]}
+    assert client.post("/api/account/password", headers=T, json={"old_password": "temp1234", "new_password": "ownpass99"}).status_code == 200
+    assert client.post("/api/student/login", json={"username": u, "password": "ownpass99"}).json()["must_change"] is False
+    # an admin can rescue ANOTHER admin who forgot (temp password, change forced), but not reset self here
+    assert client.post(f"/api/admin/accounts/admin/{name}/password", headers=A, json={"new_password": "x123456"}).status_code == 403
+    assert client.post("/api/admin/accounts/admin/rahul/password", headers=A, json={"new_password": "rahulTemp1"}).status_code == 200
+    assert client.post("/api/admin/login", json={"username": "rahul", "password": "rahulTemp1"}).json()["must_change"] is True
     # ---- the log file ----
     logs = client.get("/api/admin/logs", headers=A).json()["logs"]
     events = {l["event"] for l in logs}
-    assert {"signup", "login", "login_failed", "disable", "password_reset", "delete"} <= events
+    assert {"signup", "login", "login_failed", "disable", "password_reset", "password_forgot"} <= events
     assert all("password" not in (l.get("detail") or "").lower() or l["event"].startswith("password") for l in logs)
     csv = client.get("/api/admin/logs.csv", headers=A)
     assert csv.status_code == 200 and csv.text.startswith("time (IST),event")
     assert set(accounts.ADMINS) == {"kanak", "rahul", "kaushal", "ankit"}
+    assert client.delete(f"/api/admin/accounts/student/{u}", headers=A).status_code == 200

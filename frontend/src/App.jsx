@@ -129,8 +129,9 @@ export default function App() {
   const { pathname } = useLocation()
   // FIRST SCREEN: no session yet → role + login (or "bina account"). Privacy/Terms stay readable.
   if (!session && !['/privacy', '/terms'].includes(pathname)) return <LoginGate />
-  // Admin with the default password → ONLY the change-password screen until it is changed.
-  if (session?.role === 'admin' && session.mustChange) {
+  // Default admin password OR a temporary password from an admin (forgot password) →
+  // ONLY the change-password screen until the person sets their own.
+  if (session?.mustChange) {
     return <div className="login-wrap"><div className="login-card"><ChangePassword forced /></div></div>
   }
   const isStudent = session?.role === 'student'

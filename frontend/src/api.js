@@ -108,6 +108,8 @@ export const api = {
   adminStatus: (role, id, status) => request(`/api/admin/accounts/${role}/${encodeURIComponent(id)}/status`, { ...json({ status }), headers: { 'Content-Type': 'application/json', ...adminHeaders() } }),
   adminReset: (role, id, newPassword) => request(`/api/admin/accounts/${role}/${encodeURIComponent(id)}/password`, { ...json({ new_password: newPassword }), headers: { 'Content-Type': 'application/json', ...adminHeaders() } }),
   adminDelete: (role, id) => request(`/api/admin/accounts/${role}/${encodeURIComponent(id)}`, { method: 'DELETE', headers: adminHeaders() }),
+  adminResetRequests: () => request('/api/admin/reset-requests', { headers: adminHeaders() }),
+  adminDismissRequest: (id) => request(`/api/admin/reset-requests/${encodeURIComponent(id)}`, { method: 'DELETE', headers: adminHeaders() }),
   adminLogs: (event = '') => request(`/api/admin/logs?limit=300${event ? `&event=${encodeURIComponent(event)}` : ''}`, { headers: adminHeaders() }),
   // download the log file (CSV) with the admin token, then save it in the browser
   adminLogFile: async () => {

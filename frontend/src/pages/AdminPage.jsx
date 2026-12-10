@@ -15,6 +15,7 @@ const EVENT_LABEL = {
   password_changed: '🔑 Password badla', password_change_failed: '🔑 Galat purana password', password_reset: '🔁 Admin reset',
   disable: '⛔ Band kiya', enable: '▶️ Chalu kiya', delete: '🗑️ Delete', roster_add: '👪 Class list +', roster_delete: '👪 Class list −',
   nidan_delete: '📝 NIDAN delete', log_download: '⬇️ Log download',
+  password_forgot: '🆘 Password bhoola', reset_request_dismissed: '✖️ Request hatayi',
 }
 
 export default function AdminPage() {
@@ -27,7 +28,12 @@ export default function AdminPage() {
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
 
-  const loadOverview = useCallback(() => api.adminOverview().then(setOv).catch((e) => setErr(e.message)), [])
+  const [reqs, setReqs] = useState([])           // 🆘 forgot-password requests waiting for an admin
+  const me = (() => { try { return JSON.parse(localStorage.getItem('vidya.session.v2') || '{}').username } catch { return '' } })()
+  const loadOverview = useCallback(() => {
+    api.adminResetRequests().then((r) => setReqs(r.requests)).catch(() => {})
+    return api.adminOverview().then(setOv).catch((e) => setErr(e.message))
+  }, [])
   const loadTab = useCallback(() => {
     setErr('')
     if (tab === 'logs') return api.adminLogs(event).then((r) => setLogs(r.logs)).catch((e) => setErr(e.message))
@@ -44,10 +50,13 @@ export default function AdminPage() {
   }
   const toggle = (r) => act(() => api.adminStatus(tab, r.id, r.status === 'disabled' ? 'active' : 'disabled'),
     `${r.name || r.id}: ${r.status === 'disabled' ? 'chalu' : 'band'} kar diya.`)
-  const reset = (r) => {
-    const p = window.prompt(`${r.name || r.id} ka naya password (kam se kam 6 akshar):`)
-    if (p && p.length >= 6) act(() => api.adminReset(tab, r.id, p), `${r.name || r.id} ka password badal diya. Unhe naya password bata do.`)
+  // Forgot password help: admin types a TEMPORARY password, tells the person; they must change it at login.
+  const resetFor = (role, id, name) => {
+    const p = window.prompt(`${name || id} ka TEMPORARY password (kam se kam 6 akshar). Login par unhe naya banana padega:`)
+    if (p && p.length >= 6) act(() => api.adminReset(role, id, p), `${name || id} ko temporary password "${p}" bata do — login karte hi woh apna naya password banayenge.`)
+    else if (p) setErr('Kam se kam 6 akshar.')
   }
+  const reset = (r) => resetFor(tab, r.id, r.name)
   const remove = (r) => {
     if (window.confirm(`${r.name || r.id} ka account hamesha ke liye delete karein?`)) act(() => api.adminDelete(tab, r.id), `${r.name || r.id} delete ho gaya.`)
   }
@@ -71,6 +80,7 @@ export default function AdminPage() {
           <Stat n={ov.last_24h.login} l="Login (24 ghante)" s={`${ov.last_24h.signup} naye · ${ov.last_24h.login_failed} galat`} />
           <Stat n={ov.log_entries} l="Log entries" />
           <Stat n={a.admin.total} l="Admins" s="max 4" />
+          <Stat n={ov.reset_requests ?? 0} l="Password requests" s="bhoola hua password" />
         </div>
       )}
       {ov && (
@@ -86,6 +96,23 @@ export default function AdminPage() {
       </div>
 
       {msg && <div className="alert alert-ok small" role="status">{msg}</div>}
+
+      {/* 🆘 password bhool gaye — requests from the login screen */}
+      {reqs.length > 0 && (
+        <div className="card reset-reqs">
+          <h2>🆘 Password reset requests ({reqs.length})</h2>
+          {reqs.map((r) => (
+            <div key={r.id} className="reset-req">
+              <span><strong>{r.name || r.account}</strong> · {r.role} · <code>{r.account}</code>{r.note ? ` · “${r.note}”` : ''} <span className="muted small">{fmt(r.at)}</span></span>
+              <span className="admin-actions">
+                <button className="btn btn-small" onClick={() => resetFor(r.role, r.account, r.name)}>Temporary password do</button>
+                <button className="btn btn-small" onClick={() => act(() => api.adminDismissRequest(r.id), 'Request hata di.')}>Hatao</button>
+              </span>
+            </div>
+          ))}
+          <p className="muted small">Pehle pehchan pakki karo (class / roll / phone), phir hi password do.</p>
+        </div>
+      )}
       {err && <div className="alert alert-error small" role="alert">{err}</div>}
 
       {['student', 'teacher', 'admin'].includes(tab) && (
@@ -94,7 +121,7 @@ export default function AdminPage() {
           {shown.length === 0 && <p className="muted">Abhi koi account nahi.</p>}
           <div className="table-wrap">
             <table className="admin-table">
-              <thead><tr><th>Naam</th><th>{tab === 'teacher' ? 'Email' : 'Username'}</th>{tab === 'student' && <th>Class</th>}{tab !== 'admin' && <th>School</th>}<th>Status</th><th>Last login</th><th>Logins</th>{tab !== 'admin' && <th>Control</th>}</tr></thead>
+              <thead><tr><th>Naam</th><th>{tab === 'teacher' ? 'Email' : 'Username'}</th>{tab === 'student' && <th>Class</th>}{tab !== 'admin' && <th>School</th>}<th>Status</th><th>Last login</th><th>Logins</th><th>Control</th></tr></thead>
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.id} className={r.status === 'disabled' ? 'is-off' : ''}>
@@ -105,6 +132,11 @@ export default function AdminPage() {
                     <td>{r.status === 'disabled' ? '⛔ Band' : r.must_change ? '🔑 Password badalna baaki' : '✅ Active'}</td>
                     <td>{fmt(r.last_login)}</td>
                     <td>{r.logins ?? 0}</td>
+                    {tab === 'admin' && (
+                      <td className="admin-actions">
+                        {r.id !== me && <button className="btn btn-small" onClick={() => reset(r)}>Password bhoole? Reset</button>}
+                      </td>
+                    )}
                     {tab !== 'admin' && (
                       <td className="admin-actions">
                         <button className="btn btn-small" onClick={() => toggle(r)}>{r.status === 'disabled' ? 'Chalu karo' : 'Band karo'}</button>
@@ -117,7 +149,7 @@ export default function AdminPage() {
               </tbody>
             </table>
           </div>
-          {tab === 'admin' && <p className="muted small">Admins sirf 4 hain (kanak, rahul, kaushal, ankit). Inhe na delete kar sakte, na naya bana sakte — ye code mein fixed hai.</p>}
+          {tab === 'admin' && <p className="muted small">Admins sirf 4 hain (kanak, rahul, kaushal, ankit). Inhe na delete kar sakte, na naya bana sakte — ye code mein fixed hai. Koi admin apna password bhool jaye toh doosra admin use temporary password de sakta hai.</p>}
         </div>
       )}
 

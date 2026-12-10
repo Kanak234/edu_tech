@@ -111,7 +111,7 @@ def is_teacher_token(token: str) -> bool:
     if not got:
         return False
     role, doc = got
-    return role == "teacher" or (role == "admin" and not doc.get("must_change"))
+    return role in ("teacher", "admin") and not doc.get("must_change")
 
 
 def is_admin_token(token: str, allow_pending: bool = False) -> dict[str, Any] | None:
@@ -194,10 +194,8 @@ def _login(role: str, ident: str, password: str, ip: str | None) -> dict[str, An
     doc["logins"] = int(doc.get("logins", 0)) + 1
     store.put(COLL[role], ident, doc)
     audit.log_event("login", ident, role, ident, "", ip)
-    out = {**_public(doc), "role": role, "token": make_token(ident, role)}
-    if role == "admin":
-        out["must_change"] = bool(doc.get("must_change"))
-    return out
+    # must_change: first admin login OR a temporary password set by an admin → app shows only "naya password banao"
+    return {**_public(doc), "role": role, "token": make_token(ident, role), "must_change": bool(doc.get("must_change"))}
 
 
 def login(email: str, password: str, ip: str | None = None) -> dict[str, Any]:
@@ -224,7 +222,7 @@ def change_password(token: str, old: str, new: str, ip: str | None = None) -> di
     if not _check(doc, old):
         audit.log_event("password_change_failed", doc["id"], role, doc["id"], "wrong old password", ip)
         raise AccountError("Purana password galat hai.", status=401)
-    if new == DEFAULT_ADMIN_PASSWORD or new == old:
+    if (role == "admin" and new == DEFAULT_ADMIN_PASSWORD) or new == old:
         raise AccountError("Naya password purane / default password se alag hona chahiye.", status=422)
     _set_password(doc, new)
     doc.pop("must_change", None)
@@ -265,7 +263,7 @@ def list_accounts(role: str) -> list[dict[str, Any]]:
         for ident in ADMINS:
             if not get_store().get(COLL["admin"], ident):
                 _seed_admin(ident)
-    rows = [_public(d) | ({"must_change": bool(d.get("must_change"))} if role == "admin" else {}) for d in get_store().list(COLL[role], limit=1000)]
+    rows = [_public(d) | {"must_change": bool(d.get("must_change"))} for d in get_store().list(COLL[role], limit=1000)]
     rows.sort(key=lambda r: r.get("last_login") or r.get("created_at") or 0, reverse=True)
     return rows
 
@@ -288,16 +286,52 @@ def set_status(role: str, ident: str, status: str, by: str, ip: str | None = Non
 
 
 def reset_password(role: str, ident: str, new: str, by: str, ip: str | None = None) -> dict[str, Any]:
-    if role == "admin":
-        raise AccountError("Admin apna password khud badalta hai.", status=403)
+    """Admin sets a TEMPORARY password (forgot-password help). The owner must change it on next login.
+    Works for students, teachers AND another admin (4 admins recover each other). Own password → "Mera password"."""
+    ident = ident.strip().lower()
+    if role == "admin" and ident == by:
+        raise AccountError("Apna password 'Mera password' tab se badlo.", status=403)
     store = get_store()
-    doc = store.get(COLL[role], ident.strip().lower())
+    doc = store.get(COLL[role], ident) or (_seed_admin(ident) if role == "admin" and ident in ADMINS else None)
     if not doc:
         raise AccountError("Account nahi mila.", status=404)
     _set_password(doc, new)
+    doc["must_change"] = True          # temp password → owner sets their own on next login
     store.put(COLL[role], doc["id"], doc)
+    store.delete(RESETS, f"{role}:{doc['id']}")   # the forgot-password request (if any) is now handled
     audit.log_event("password_reset", by, "admin", f"{role}:{doc['id']}", "", ip)
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- forgot password
+# No email/SMS server needed: the user asks → a request appears on the Admin page → an admin sets a
+# temporary password and tells the person (call / in class) → the person must change it at login.
+RESETS = "reset_requests"
+
+
+def forgot_password(role: str, ident: str, note: str = "", ip: str | None = None) -> dict[str, Any]:
+    """Always the SAME answer, whether the account exists or not (nobody can test which accounts exist)."""
+    ident = ident.strip().lower()[:120]
+    store = get_store()
+    doc = store.get(COLL[role], ident) if role in COLL else None
+    if doc:
+        store.put(RESETS, f"{role}:{ident}", {"id": f"{role}:{ident}", "role": role, "account": ident,
+                                               "name": doc.get("name", ""), "note": note.strip()[:120], "at": time.time()})
+    audit.log_event("password_forgot", ident, role, ident, "request" if doc else "unknown account", ip)
+    return {"ok": True, "message": "Request admin tak pahunch gayi. Admin aapko ek naya temporary password batayega — "
+                                   "us se login karke apna naya password banana hoga."}
+
+
+def reset_requests() -> list[dict[str, Any]]:
+    rows = get_store().list(RESETS, limit=500)
+    return sorted(rows, key=lambda r: r.get("at", 0), reverse=True)
+
+
+def dismiss_request(req_id: str, by: str, ip: str | None = None) -> bool:
+    ok = get_store().delete(RESETS, req_id)
+    if ok:
+        audit.log_event("reset_request_dismissed", by, "admin", req_id, "", ip)
+    return ok
 
 
 def delete_account(role: str, ident: str, by: str, by_role: str = "admin", ip: str | None = None) -> bool:

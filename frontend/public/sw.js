@@ -7,7 +7,7 @@
 //       /api/simulations                    → network-first, fall back to cache when offline
 //   page navigations                        → network-first, fall back to the cached app shell
 //   everything else (POST, other sites)     → not touched
-const VERSION = 'vidya-v18' // bump to force clients to refresh their offline copy
+const VERSION = 'vidya-v19' // bump to force clients to refresh their offline copy
 const SHELL = ['/maps/india-official.geojson', '/', '/index.html', '/favicon.svg', '/manifest.webmanifest', '/icon-192.png']
 
 self.addEventListener('install', (e) => {

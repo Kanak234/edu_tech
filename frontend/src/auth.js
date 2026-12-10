@@ -92,7 +92,8 @@ export async function teacherSignup({ name, email, password, school }) {
 }
 export async function teacherLogin(email, password) {
   const b = await post('/api/teacher/login', { email, password })
-  saveSession({ role: 'teacher', mode: 'password', name: b.name, email: b.email, photo: '', token: b.token })
+  // mustChange: admin gave a temporary password (forgot password) → app asks for a new one first
+  saveSession({ role: 'teacher', mode: 'password', name: b.name, email: b.email, photo: '', token: b.token, mustChange: !!b.must_change })
 }
 
 // 🎒 Student: own account (username + password) in VIDYA's student database. Also fills the local
@@ -100,7 +101,7 @@ export async function teacherLogin(email, password) {
 function studentSession(b) {
   const label = b.roll ? `${b.name} (${b.roll})` : b.name
   saveStudent(label, b.cls)
-  saveSession({ role: 'student', mode: 'password', name: label, email: '', photo: '', cls: b.cls, token: b.token, username: b.username })
+  saveSession({ role: 'student', mode: 'password', name: label, email: '', photo: '', cls: b.cls, token: b.token, username: b.username, mustChange: !!b.must_change })
 }
 // ⚡ "Jaldi shuru": name + class only, no password — progress stays on this phone.
 export function studentQuick({ name, cls, roll }) {
@@ -120,6 +121,13 @@ export async function studentLogin(username, password) {
 export async function adminLogin(username, password) {
   const b = await post('/api/admin/login', { username, password })
   saveSession({ role: 'admin', mode: 'password', name: b.name, email: '', photo: '', token: b.token, username: b.username, mustChange: !!b.must_change })
+}
+
+// 🔑 Forgot password: no email server needed. The request shows up on the Admin page; an admin sets a
+// temporary password and tells the person (call / in class); at the next login the app forces a new one.
+export async function forgotPassword(role, ident, note = '') {
+  const b = await post('/api/password/forgot', { role, ident, note })
+  return b.message
 }
 
 // Change your OWN password (any account with a token). Clears the admin's mustChange flag.
