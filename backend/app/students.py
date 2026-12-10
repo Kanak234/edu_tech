@@ -77,6 +77,33 @@ def record(sid: str, event: str, *, name: str = "", cls: int | None = None, topi
     return {"ok": True}
 
 
+PASS_PCT = 60       # below this a student "needs help"
+STRONG_PCT = 85     # at or above this a student is "excellent"
+
+
+def _enrich(st: dict[str, Any], accounts: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Teacher view of ONE student: accuracy %, status, weak chapters, and the login account (if any).
+    WHY: the teacher must see at a glance WHO needs help and IN WHAT — not just raw counts."""
+    st = dict(st)
+    pct = round(100 * st.get("score", 0) / st["total"]) if st.get("total") else None
+    st["pct"] = pct
+    st["status"] = ("not_started" if pct is None else "needs_help" if pct < PASS_PCT
+                    else "excellent" if pct >= STRONG_PCT else "on_track")
+    # Weak chapters = quizzes in the recent list scored below PASS_PCT (newest first, unique titles).
+    weak, seen = [], set()
+    for it in st.get("recent", []):
+        if it.get("event") == "quiz" and it.get("total") and 100 * it.get("score", 0) / it["total"] < PASS_PCT:
+            if it.get("title") and it["title"] not in seen:
+                seen.add(it["title"])
+                weak.append(it["title"])
+    st["weak"] = weak[:3]
+    st.update(accounts.get(st.get("id", ""), {}))  # name/email of the Google account, if logged in
+    return st
+
+
+SAMPLE_WEAK = ["Fractions", "Acids, Bases and Salts", "Motion", "Current Electricity"]
+
+
 def _sample_students() -> list[dict[str, Any]]:
     """A few made-up students for the demo — always flagged sample=True (shown with a badge)."""
     now = time.time()
@@ -94,7 +121,10 @@ def _sample_students() -> list[dict[str, Any]]:
             "id": f"sample{i}", "name": name, "cls": cls, "opens": opens, "quizzes": quizzes,
             "score": score, "total": total, "first_seen": t - 5 * day, "last_seen": t, "created_at": t,
             "recent": [{"event": "quiz", "title": last_title, "score": score // max(quizzes, 1),
-                        "total": total // max(quizzes, 1), "at": t}],
+                        "total": total // max(quizzes, 1), "at": t},
+                       {"event": "quiz", "title": SAMPLE_WEAK[i], "score": 1 if i != 1 else 5,
+                        "total": 6, "at": t - day},
+                       {"event": "open", "title": SAMPLE_WEAK[i], "at": t - 2 * day}],
             "sample": True,
         })
     return out
@@ -113,7 +143,15 @@ def overview(include_sample: bool = False, limit: int = 200) -> dict[str, Any]:
                 log.warning("Could not delete old student record: %s", exc)
         else:
             real.append(s)
-    students = real + (_sample_students() if include_sample else [])
+    try:
+        from .users import accounts_by_sid
+        accounts = accounts_by_sid()
+    except Exception as exc:  # noqa: BLE001 — the table must load even if the users list fails
+        log.warning("Could not read login accounts: %s", exc)
+        accounts = {}
+    students = [_enrich(s, accounts) for s in real + (_sample_students() if include_sample else [])]
+    # Weakest first: the teacher's eye goes to who needs help (not started at the end).
+    students.sort(key=lambda s: (s["pct"] is None, s["pct"] if s["pct"] is not None else 0))
     today = time.time() - 86400
     quizzes = sum(s.get("quizzes", 0) for s in students)
     total = sum(s.get("total", 0) for s in students)
@@ -127,5 +165,8 @@ def overview(include_sample: bool = False, limit: int = 200) -> dict[str, Any]:
             "quizzes": quizzes,
             "avg_score_pct": round(100 * sum(s.get("score", 0) for s in students) / total) if total else None,
             "includes_sample": include_sample,
+            "needs_help": sum(1 for s in students if s["status"] == "needs_help"),
+            "excellent": sum(1 for s in students if s["status"] == "excellent"),
+            "classes": sorted({s["cls"] for s in students if s.get("cls")}),
         },
     }

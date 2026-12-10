@@ -16,14 +16,17 @@ export default function Dashboard() {
   const [pin, setPin] = useState(() => { try { return sessionStorage.getItem('vidya.pin') || '' } catch { return '' } })
   const [needPin, setNeedPin] = useState(false)
   const [pinInput, setPinInput] = useState('')
+  // TEST DATA switch: adds clearly labelled SAMPLE students + worksheets (never saved, never mixed
+  // silently with real ones) so the dashboard can be shown before real students use the app.
+  const [sample, setSample] = useState(true)
 
-  const load = (p = pin) =>
-    api.nidanReports(p).then((d) => { setData(d); setNeedPin(false); setError('') }).catch((e) => {
+  const load = (p = pin, smp = sample) =>
+    api.nidanReports(p, smp).then((d) => { setData(d); setNeedPin(false); setError('') }).catch((e) => {
       if (/locked/i.test(e.message)) setError('🔒 Teacher dashboard is locked. The school admin must set a TEACHER_PIN (at least 6 characters) on the server — children\'s reports are never open without it.')
       else if (/PIN/i.test(e.message)) setNeedPin(true)
       else setError(e.message)
     })
-  useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(pin, sample) }, [sample]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const unlock = (e) => {
     e.preventDefault()
@@ -65,10 +68,15 @@ export default function Dashboard() {
   return (
     <div className="page">
       <p className="eyebrow">Teacher dashboard</p>
-      <h1>Class learning gaps</h1>
+      <div className="row-between">
+        <h1>Class learning gaps</h1>
+        <label className="small sample-toggle">
+          <input type="checkbox" checked={sample} onChange={(e) => setSample(e.target.checked)} /> 🧪 Sample (test) data dikhao
+        </label>
+      </div>
       <AiCheck pin={pin} />
       <LoginsPanel pin={pin} />
-      <StudentsPanel pin={pin} />
+      <StudentsPanel pin={pin} sample={sample} />
       <h2 className="section-title">🩺 NIDAN worksheet diagnoses</h2>
       {reports.length === 0 ? (
         <div className="card center-card">
@@ -125,11 +133,11 @@ export default function Dashboard() {
               <div key={r.id} className="card report-row">
                 <div className="row-between">
                   <button className="link-btn" onClick={() => setOpen(open === r.id ? null : r.id)}>
-                    <strong>{r.student}</strong> · Class {r.grade} · {prettyError(r.detected_subject)} · {r.score.correct}/{r.score.total}
+                    {r.sample && <span className="chip chip-warn">Sample</span>} <strong>{r.student}</strong> · Class {r.grade} · {prettyError(r.detected_subject)} · {r.score.correct}/{r.score.total}
                     {r.recheck ? ` → ${r.recheck.correct}/${r.recheck.total} after practice` : ''} ·{' '}
                     {new Date(r.created_at * 1000).toLocaleString()}
                   </button>
-                  <button className="btn btn-ghost btn-small" onClick={() => remove(r.id)} aria-label={`Delete report of ${r.student}`}>Delete</button>
+                  {!r.sample && <button className="btn btn-ghost btn-small" onClick={() => remove(r.id)} aria-label={`Delete report of ${r.student}`}>Delete</button>}
                 </div>
                 {open === r.id && <NidanReport report={r} />}
               </div>

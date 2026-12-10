@@ -32,7 +32,8 @@ from fastapi.staticfiles import StaticFiles
 
 from . import curriculum, lecture, nidan, users
 from .config import settings
-from .schemas import ActivityRequest, DoubtRequest, LoginRequest, RecheckRequest, RegionRequest, TopicRequest
+from .schemas import (ActivityRequest, DoubtRequest, LoginRequest, RecheckRequest, RegionRequest,
+                      TeacherVerifyRequest, TopicRequest)
 from .simulations import catalog_for_client
 from .storage import FirestoreStore, SafeStore, get_store
 
@@ -50,7 +51,7 @@ app.add_middleware(
     # Anchored regex: only our "vidya-" names on Google's own hosting domains, nothing else.
     allow_origin_regex=r"https://vidya-[a-z0-9-]{1,40}\.(web\.app|firebaseapp\.com)",
     allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=["Content-Type", "X-Teacher-Pin"],
+    allow_headers=["Content-Type", "X-Teacher-Pin", "Authorization"],
 )
 
 
@@ -241,8 +242,14 @@ def _teacher_ok(pin: str | None) -> bool:
 
 
 def _check_teacher_pin(pin: str | None, request: Request | None = None) -> None:
-    """FAIL CLOSED (security report SEC-01): if no strong TEACHER_PIN is set on the server, the
-    children's reports stay locked for everybody — never open by default."""
+    """RBAC gate for every teacher API. Allowed if EITHER:
+      1. Authorization: Bearer <Firebase ID token> of a VERIFIED teacher (users.py decides the role,
+         on the server — a student account is refused even if it calls the API directly), OR
+      2. the school's Teacher PIN in X-Teacher-Pin (old way, still works for guest teachers).
+    FAIL CLOSED (SEC-01): with no strong TEACHER_PIN on the server, only verified teacher accounts pass."""
+    auth = (request.headers.get("authorization", "") if request is not None else "").strip()
+    if auth.lower().startswith("bearer ") and users.is_verified_teacher(auth[7:].strip()):
+        return
     if len(settings.teacher_pin) < MIN_PIN_LEN:
         raise HTTPException(503, f"Teacher dashboard is locked: the server has no TEACHER_PIN (min {MIN_PIN_LEN} characters) yet.")
     if not _teacher_ok(pin):
@@ -252,9 +259,10 @@ def _check_teacher_pin(pin: str | None, request: Request | None = None) -> None:
 
 
 @app.get("/api/nidan/reports")
-def nidan_reports(request: Request, x_teacher_pin: str | None = Header(default=None)):
+def nidan_reports(request: Request, sample: bool = False, x_teacher_pin: str | None = Header(default=None)):
     _check_teacher_pin(x_teacher_pin, request)
-    reports = nidan.list_reports()
+    # sample=1 adds clearly labelled SAMPLE reports (never saved) so the demo dashboard is not empty.
+    reports = nidan.list_reports() + (nidan.sample_reports() if sample else [])
     return {"reports": reports, "summary": nidan.class_summary(reports)}
 
 
@@ -283,9 +291,18 @@ def login_route(body: LoginRequest, request: Request):
     # Login screen: Firebase ID token -> verified here -> users/{uid} in Firestore (see users.py).
     _check_rate(request)
     try:
-        return users.login(body.id_token, body.role, body.sid)
+        return users.login(body.id_token, body.role, body.sid, body.teacher_code)
     except users.LoginError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
+
+
+@app.post("/api/teacher/verify")
+def teacher_verify(body: TeacherVerifyRequest, request: Request):
+    # Guest teacher (no Google login): checks the school's teacher code. Rate-limited (brute force).
+    _check_rate(request)
+    if not users.code_ok(body.code):
+        raise HTTPException(403, "Teacher code galat hai.")
+    return {"ok": True}
 
 
 @app.get("/api/users")

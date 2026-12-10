@@ -75,3 +75,9 @@ Manual only: (1) first-time Firebase terms in the console if the script says so,
 Sign-in method → **Google → Enable** (needs an OAuth client only the console creates).
 Role (student/teacher) is chosen on the login screen and controls the UI; the teacher dashboard data is
 still protected by the server's `TEACHER_PIN`.
+
+### Who is a teacher (RBAC)
+- Vercel env `TEACHER_PIN` = the **teacher code** the school gives to teachers (min 6 chars). A teacher types it once on the login screen; the server then saves `role: teacher, teacher_verified: true`.
+- Optional `TEACHER_EMAILS` = comma-separated staff emails that are teachers without typing the code.
+- Students (or anyone without the code) are refused as teacher; teacher APIs check this on the server.
+- Test data: the dashboard switch "🧪 Sample (test) data" shows labelled sample students + worksheets; nothing is saved.

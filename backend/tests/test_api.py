@@ -527,7 +527,11 @@ def test_login_saves_user_with_role(monkeypatch, teacher_pin):
     claims = {"user_id": "uid123", "name": "Kanak", "email": "k@example.com", "picture": "",
               "firebase": {"sign_in_provider": "google.com"}}
     monkeypatch.setattr(users, "verify_token", lambda tok: claims)
+    # RBAC: "teacher" without the school code is refused; with the code it is verified.
     r = client.post("/api/login", json={"id_token": "x" * 40, "role": "teacher", "sid": "abcdefgh12"})
+    assert r.status_code == 403
+    r = client.post("/api/login", json={"id_token": "x" * 40, "role": "teacher", "sid": "abcdefgh12",
+                                        "teacher_code": T["X-Teacher-Pin"]})
     assert r.status_code == 200, r.text
     assert r.json()["role"] == "teacher" and r.json()["logins"] == 1
     r = client.post("/api/login", json={"id_token": "x" * 40, "role": "student"})
@@ -572,3 +576,34 @@ def test_cors_allows_our_firebase_sites_only():
     sneaky = client.options("/api/health", headers={"Origin": "https://vidya-x.web.app.evil.com",
                                                      "Access-Control-Request-Method": "GET"})
     assert "access-control-allow-origin" not in sneaky.headers
+
+
+def test_rbac_teacher_token_vs_student_token(monkeypatch, teacher_pin):
+    # A verified teacher's token opens teacher APIs WITHOUT the PIN; a student's token never does.
+    from app import users
+    who = {"tok-teacher-xxxxxxxxxxxxxxxxxxxx": {"user_id": "t1", "email": "t@school.in"},
+           "tok-student-xxxxxxxxxxxxxxxxxxxx": {"user_id": "s1", "email": "s@gmail.com"}}
+    def fake_verify(tok):
+        if tok not in who:
+            raise users.LoginError("bad", status=401)
+        return who[tok]
+    monkeypatch.setattr(users, "verify_token", fake_verify)
+    assert client.post("/api/login", json={"id_token": "tok-teacher-xxxxxxxxxxxxxxxxxxxx", "role": "teacher",
+                                           "teacher_code": T["X-Teacher-Pin"]}).status_code == 200
+    assert client.post("/api/login", json={"id_token": "tok-student-xxxxxxxxxxxxxxxxxxxx", "role": "student"}).status_code == 200
+    ok = client.get("/api/students", headers={"Authorization": "Bearer tok-teacher-xxxxxxxxxxxxxxxxxxxx"})
+    assert ok.status_code == 200
+    assert client.get("/api/students", headers={"Authorization": "Bearer tok-student-xxxxxxxxxxxxxxxxxxxx"}).status_code == 401
+    assert client.get("/api/nidan/reports", headers={"Authorization": "Bearer junk"}).status_code == 401
+    # Teacher list shows accuracy + status; samples are labelled
+    d = client.get("/api/students?sample=1", headers=T).json()
+    s = next(x for x in d["students"] if x.get("sample"))
+    assert "pct" in s and s["status"] in ("needs_help", "on_track", "excellent", "not_started")
+    assert d["summary"]["needs_help"] >= 1
+    rep = client.get("/api/nidan/reports?sample=1", headers=T).json()
+    assert any(r.get("sample") for r in rep["reports"]) and rep["summary"]["rechecked"] >= 3
+
+
+def test_guest_teacher_code_check(teacher_pin):
+    assert client.post("/api/teacher/verify", json={"code": "wrong-code"}).status_code == 403
+    assert client.post("/api/teacher/verify", json={"code": T["X-Teacher-Pin"]}).json() == {"ok": True}

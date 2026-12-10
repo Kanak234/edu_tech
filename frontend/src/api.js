@@ -42,6 +42,16 @@ async function request(path, options = {}, timeoutMs = 0) {
   return body
 }
 
+// Headers for TEACHER-only calls (RBAC): the Teacher PIN if we have one, otherwise the signed-in
+// account's Firebase ID token — the server checks that this account is a verified teacher.
+// (auth.js is imported lazily to avoid a circular import: auth.js also imports this file.)
+async function teacherHeaders(pin) {
+  if (pin) return { 'X-Teacher-Pin': pin }
+  const { currentIdToken } = await import('./auth.js')
+  const tok = await currentIdToken()
+  return tok ? { Authorization: `Bearer ${tok}` } : {}
+}
+
 const json = (data) => ({
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
@@ -73,17 +83,19 @@ export const api = {
     request('/api/doubt', json({ lesson_id: lessonId, question, language, mode })),
   // Teacher PIN (if the school set one) travels in a header, never in the URL.
   // Teacher-only live check of every AI model (uses a little quota, so it needs the PIN).
-  aiCheck: (pin) => request('/api/health?deep=1', { headers: { 'X-Teacher-Pin': pin } }),
+  aiCheck: async (pin) => request('/api/health?deep=1', { headers: await teacherHeaders(pin) }),
   // Teacher-only: student usage (sample=true adds clearly labelled sample students for the demo).
-  students: (pin, sample) => request(`/api/students${sample ? '?sample=1' : ''}`, { headers: { 'X-Teacher-Pin': pin } }),
+  students: async (pin, sample) => request(`/api/students${sample ? '?sample=1' : ''}`, { headers: await teacherHeaders(pin) }),
   // NIDAN Gap Fix: save the child's practice score (AFTER) next to the worksheet score (BEFORE).
   recheck: (id, { correct, total, first_try }) =>
     request(`/api/nidan/reports/${encodeURIComponent(id)}/recheck`, json({ correct, total, first_try })),
   // Teacher-only: who logged in (Google / email) and as which role — from Firestore "users".
-  users: (pin) => request('/api/users', { headers: { 'X-Teacher-Pin': pin } }),
-  nidanReports: (pin) => request('/api/nidan/reports', { headers: pin ? { 'X-Teacher-Pin': pin } : {} }),
+  users: async (pin) => request('/api/users', { headers: await teacherHeaders(pin) }),
+  // sample=true adds labelled SAMPLE worksheets (test data, never saved)
+  nidanReports: async (pin, sample = false) =>
+    request(`/api/nidan/reports${sample ? '?sample=1' : ''}`, { headers: await teacherHeaders(pin) }),
   deleteReport: (id, pin) =>
-    request(`/api/nidan/reports/${encodeURIComponent(id)}`, { method: 'DELETE', headers: pin ? { 'X-Teacher-Pin': pin } : {} }),
+    teacherHeaders(pin).then((headers) => request(`/api/nidan/reports/${encodeURIComponent(id)}`, { method: 'DELETE', headers })),
 }
 
 // Simulation catalog rarely changes -> fetch once and share between components.

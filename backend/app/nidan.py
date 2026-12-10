@@ -212,5 +212,29 @@ def save_recheck(report_id: str, correct: int, total: int, first_try: int = 0) -
     return {"id": report_id, "before": report.get("score"), "after": report["recheck"]}
 
 
+def sample_reports() -> list[dict[str, Any]]:
+    """TEST DATA for the demo dashboard: 4 labelled SAMPLE worksheets (never saved, source="sample").
+    WHY: an empty dashboard shows nothing on stage. Each row says "Sample" in the UI, so we never
+    pass made-up children off as real ones (no fake claims). Built from the demo diagnosis."""
+    now = time.time()
+    rows = [  # (student, before correct, after-practice correct or None, extra error type)
+        ("Aarav (sample)", 2, 4, None), ("Priya (sample)", 1, 3, "borrow_not_reduced"),
+        ("Rohan (sample)", 4, 5, None), ("Sneha (sample)", 2, None, "zero_in_minuend_error"),
+    ]
+    out = []
+    for i, (name, before, after, extra) in enumerate(rows):
+        r = demo_data.demo_nidan()
+        if extra:
+            r["error_patterns"] = r["error_patterns"] + [{"error_type": extra, "count": 1,
+                                                          "description": "Sample extra pattern."}]
+        r.update({"id": f"sample{i}", "student": name, "grade": "3", "subject": "subtraction",
+                  "source": "sample", "sample": True, "created_at": now - (i + 1) * 3600,
+                  "score": {"correct": before, "total": 5}})
+        if after is not None:
+            r["recheck"] = {"correct": after, "total": 5, "first_try": max(0, after - 1), "at": now - i * 1800}
+        out.append(r)
+    return out
+
+
 def delete_report(report_id: str) -> bool:
     return get_store().delete(COLLECTION, report_id)

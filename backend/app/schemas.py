@@ -179,3 +179,10 @@ class LoginRequest(BaseModel):
     id_token: str = Field(min_length=20, max_length=4096)
     role: Literal["student", "teacher"]
     sid: str = Field(default="", pattern=r"^([a-z0-9]{8,40})?$")
+    # Needed for role="teacher" unless the email is in TEACHER_EMAILS or was verified before (RBAC).
+    teacher_code: str = Field(default="", max_length=64)
+
+
+class TeacherVerifyRequest(BaseModel):
+    """Guest teacher (no Google login): proves the role with the school's teacher code."""
+    code: str = Field(min_length=1, max_length=64)

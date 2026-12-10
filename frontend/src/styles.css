@@ -515,3 +515,22 @@ kbd { font-family: inherit; font-size: 0.75rem; padding: 0.05rem 0.4rem; border:
 .role-card:hover .role-icon { transform: scale(1.15) rotate(-4deg); }
 .dot.now { box-shadow: 0 0 0 4px rgba(124, 92, 255, 0.25); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.teacher-code { display: grid; gap: 0.35rem; text-align: left; margin-bottom: 1rem; }
+.teacher-code input { width: 100%; padding: 0.75rem 0.9rem; border-radius: 12px; }
+/* Teacher: student performance table (StudentsPanel.jsx) */
+.filters { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0.8rem 0; }
+.filters input { flex: 1 1 200px; }
+.stat-bad strong { color: #fda4af; }
+.stat-ok strong { color: #6ee7b7; }
+.acc { display: flex; align-items: center; gap: 0.4rem; min-width: 110px; }
+.acc-track { flex: 1; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.acc-fill { height: 100%; border-radius: 999px; }
+.acc-fill.ok { background: var(--ok); }
+.acc-fill.bad { background: var(--bad); }
+.students-table tr.clickable { cursor: pointer; }
+.students-table tr.clickable:hover { background: var(--card-2); }
+.detail-row td { background: var(--bg-2); }
+.recent-list { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+.filters input, .filters select { width: auto; margin: 0; }
+.filters input { flex: 1 1 220px; }
+.filters select { flex: 0 1 190px; }
