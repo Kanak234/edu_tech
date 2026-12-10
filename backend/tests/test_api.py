@@ -633,3 +633,15 @@ def test_every_maths_chapter_has_a_visual_lab():
     titles = {t["title"]: t for t in curriculum.TOPICS}
     assert titles["Trigonometry"]["lab"] == "angles" and titles["Integrals"]["lab_params"]["mode"] == 3
     assert titles["Stack and Queue"]["lab"] == "stack"
+
+
+def test_login_accepts_vidya_firebase_project_by_default():
+    # Google login must work even if FIREBASE_PROJECT_ID was never set in Vercel (the 10 Dec bug).
+    from app import users
+    assert "vidya-nidan-40db4" in users.firebase_projects()
+    object.__setattr__(settings, "firebase_project_id", "proj-a, proj-b")
+    try:
+        ps = users.firebase_projects()
+        assert ps[:2] == ["proj-a", "proj-b"] and "vidya-nidan-40db4" in ps and len(ps) == len(set(ps))
+    finally:
+        object.__setattr__(settings, "firebase_project_id", "")

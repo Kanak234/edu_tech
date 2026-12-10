@@ -88,7 +88,9 @@ function UserChip({ session }) {
   return (
     <span className="user-chip">
       {session.photo && <img src={session.photo} alt="" referrerPolicy="no-referrer" />}
-      <span className="user-name">{label}</span>
+      <span className="user-name" title={session.saved === false ? 'Login hua, lekin server par save nahi hua' : undefined}>
+        {label}{session.saved === false ? ' ⚠' : ''}
+      </span>
       <button className="link-btn small" onClick={logout}>{session.mode === 'guest' ? 'Login' : 'Logout'}</button>
     </span>
   )

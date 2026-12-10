@@ -34,28 +34,42 @@ class LoginError(Exception):
         self.status = status
 
 
-def firebase_project() -> str:
-    """The Firebase project whose ID tokens we accept (token 'aud'). Same project as Firestore by default."""
+# The VIDYA Firebase project (public id, not a secret). Accepted even when FIREBASE_PROJECT_ID is not set
+# in Vercel — that missing setting is exactly what broke Google login on 10 Dec.
+DEFAULT_FIREBASE_PROJECT = "vidya-nidan-40db4"
+
+
+def firebase_projects() -> list[str]:
+    """Firebase projects whose login tokens we accept (token 'aud'): FIREBASE_PROJECT_ID (comma-separated),
+    the Firestore service account's project, GOOGLE_CLOUD_PROJECT, and the VIDYA default — no duplicates."""
     sa = settings.firebase_service_account or {}
-    return settings.firebase_project_id or sa.get("project_id", "") or settings.gcp_project
+    ids = [x.strip() for x in settings.firebase_project_id.split(",")] + [sa.get("project_id", ""), settings.gcp_project, DEFAULT_FIREBASE_PROJECT]
+    return list(dict.fromkeys(x for x in ids if x))
+
+
+def firebase_project() -> str:
+    """First accepted project (shown in /api/health)."""
+    return ",".join(firebase_projects())
 
 
 def verify_token(id_token: str) -> dict[str, Any]:
     """Check the Firebase ID token's signature, expiry, issuer and audience with Google's public keys.
-    Kept as its own function so tests can replace it (no internet in tests)."""
-    project = firebase_project()
-    if not project:
-        raise LoginError("Login is not set up on the server (FIREBASE_PROJECT_ID missing).", status=503)
+    Tries each accepted project (see firebase_projects). Only Google-signed tokens for OUR projects pass —
+    a token from someone else's Firebase project is refused. Kept as its own function so tests can replace it."""
     try:
         from google.auth.transport import requests as g_requests
         from google.oauth2 import id_token as g_id_token
-
-        return g_id_token.verify_firebase_token(id_token, g_requests.Request(), audience=project)
-    except LoginError:
-        raise
-    except Exception as exc:  # expired / wrong project / tampered → refuse, never save
-        log.warning("Login token rejected: %s", exc)
-        raise LoginError("Login could not be verified. Please sign in again.", status=401) from exc
+    except Exception as exc:  # google-auth not installed on the server
+        raise LoginError("Login is not set up on the server (google-auth missing).", status=503) from exc
+    last: Exception | None = None
+    request = g_requests.Request()
+    for project in firebase_projects():
+        try:
+            return g_id_token.verify_firebase_token(id_token, request, audience=project)
+        except Exception as exc:  # wrong project / expired / tampered → try the next accepted project
+            last = exc
+    log.warning("Login token rejected: %s", last)
+    raise LoginError("Login could not be verified. Please sign in again.", status=401) from last
 
 
 def login(id_token: str, sid: str = "") -> dict[str, Any]:
