@@ -33,7 +33,7 @@ from fastapi.staticfiles import StaticFiles
 from . import curriculum, lecture, nidan, roster, users
 from .config import settings
 from .schemas import (ActivityRequest, DoubtRequest, LoginRequest, RecheckRequest, RegionRequest,
-                      RosterStudentRequest, TeacherAddRequest, TopicRequest)
+                      RosterStudentRequest, TopicRequest)
 from .simulations import catalog_for_client
 from .storage import FirestoreStore, SafeStore, get_store
 
@@ -51,7 +51,7 @@ app.add_middleware(
     # Anchored regex: only our "vidya-" names on Google's own hosting domains, nothing else.
     allow_origin_regex=r"https://vidya-[a-z0-9-]{1,40}\.(web\.app|firebaseapp\.com)",
     allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=["Content-Type", "X-Teacher-Pin", "Authorization"],
+    allow_headers=["Content-Type", "X-Teacher-Pin"],
 )
 
 
@@ -242,14 +242,9 @@ def _teacher_ok(pin: str | None) -> bool:
 
 
 def _check_teacher_pin(pin: str | None, request: Request | None = None) -> None:
-    """RBAC gate for every teacher API. Allowed if EITHER:
-      1. Authorization: Bearer <Firebase ID token> of a VERIFIED teacher (users.py decides the role,
-         on the server — a student account is refused even if it calls the API directly), OR
-      2. the school's Teacher PIN in X-Teacher-Pin (old way, still works for guest teachers).
-    FAIL CLOSED (SEC-01): with no strong TEACHER_PIN on the server, only verified teacher accounts pass."""
-    auth = (request.headers.get("authorization", "") if request is not None else "").strip()
-    if auth.lower().startswith("bearer ") and users.is_verified_teacher(auth[7:].strip()):
-        return
+    """FAIL CLOSED (security report SEC-01): if no strong TEACHER_PIN is set on the server, the
+    children's reports stay locked for everybody — never open by default. (No roles: the PIN is the
+    only key to the class data.)"""
     if len(settings.teacher_pin) < MIN_PIN_LEN:
         raise HTTPException(503, f"Teacher dashboard is locked: the server has no TEACHER_PIN (min {MIN_PIN_LEN} characters) yet.")
     if not _teacher_ok(pin):
@@ -291,13 +286,13 @@ def login_route(body: LoginRequest, request: Request):
     # Login screen: Firebase ID token -> verified here -> users/{uid} in Firestore (see users.py).
     _check_rate(request)
     try:
-        return users.login(body.id_token, body.role, body.sid)
+        return users.login(body.id_token, body.sid)
     except users.LoginError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------
-# "Class manage karo" (teacher-only, RBAC): class list with parent contacts + the teacher list.
+# "Class manage karo" (Teacher PIN): class list with parent contacts.
 # ---------------------------------------------------------------------------
 @app.get("/api/roster")
 def roster_list(request: Request, x_teacher_pin: str | None = Header(default=None)):
@@ -319,31 +314,9 @@ def roster_delete(student_id: str, request: Request, x_teacher_pin: str | None =
     return {"deleted": student_id}
 
 
-@app.get("/api/teachers")
-def teachers_list(request: Request, x_teacher_pin: str | None = Header(default=None)):
-    _check_teacher_pin(x_teacher_pin, request)
-    # strict = whether the teacher list is enforced at login (add-on; off for the demo)
-    return {"teachers": roster.list_teachers(), "strict": settings.strict_teachers,
-            "env_teachers": list(settings.teacher_emails)}
-
-
-@app.post("/api/teachers")
-def teachers_add(body: TeacherAddRequest, request: Request, x_teacher_pin: str | None = Header(default=None)):
-    _check_teacher_pin(x_teacher_pin, request)
-    return roster.add_teacher(body.email, body.name)
-
-
-@app.delete("/api/teachers/{email}")
-def teachers_delete(email: str, request: Request, x_teacher_pin: str | None = Header(default=None)):
-    _check_teacher_pin(x_teacher_pin, request)
-    if not roster.delete_teacher(email):
-        raise HTTPException(404, "Teacher not found.")
-    return {"deleted": email}
-
-
 @app.get("/api/users")
 def users_overview(request: Request, x_teacher_pin: str | None = Header(default=None)):
-    # Teacher dashboard: who logged in (students / teachers). Emails are personal data → PIN only.
+    # Teacher dashboard: who logged in. Emails are personal data → PIN only.
     _check_teacher_pin(x_teacher_pin, request)
     return users.overview()
 

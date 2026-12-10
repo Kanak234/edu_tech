@@ -44,7 +44,7 @@ export default function SimCanvas({ templateId, params, playing, resetKey, onRea
     host.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    scene.fog = new THREE.Fog(0x070b18, 60, 160)
+    scene.fog = new THREE.Fog(0x1b2433, 60, 160) // same colour as the lab stage background
     const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1000)
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = true

@@ -76,9 +76,8 @@ Sign-in method → **Google → Enable** (needs an OAuth client only the console
 Role (student/teacher) is chosen on the login screen and controls the UI; the teacher dashboard data is
 still protected by the server's `TEACHER_PIN`.
 
-### Who is a teacher (RBAC)
-- Teachers sign in with **Google** (or email link) after picking "Teacher". The server saves `role: teacher` and checks the account's Firebase token on every teacher API.
-- **Add-on (off for the demo):** set `STRICT_TEACHERS=1` in Vercel → only emails in `TEACHER_EMAILS` or in the dashboard's **Teachers jodo** list can be teachers; removing an email closes the dashboard for that account immediately.
-- Guests (no Google account) can still open the dashboard with the server `TEACHER_PIN`.
-- **Class manage karo** (dashboard): add students + parent name/mobile/how to reach (SMS / call / WhatsApp). The SMS / Call / WhatsApp buttons open the teacher's own phone apps — no gateway, no cost; "Suno" reads the message aloud in Hindi.
+### Login and the teacher dashboard (no roles)
+- Role-based access (student/teacher) was **removed on 10 Dec** — it made the demo harder. Login (Google / email link / skip) only records who is studying (`users/{uid}`: name, email).
+- The class dashboard (children's data, parents' numbers) is protected only by the server `TEACHER_PIN` — fail-closed if it is not set.
+- **Class manage karo** (dashboard): add students + parent name/mobile/how to reach (SMS / call / WhatsApp). The buttons open the teacher's own phone apps — no gateway, no cost; "Suno" reads the message aloud in Hindi.
 - Test data: the dashboard switch "🧪 Sample (test) data" shows labelled sample students + worksheets; nothing is saved.

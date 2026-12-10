@@ -137,7 +137,7 @@ export default function LearnPage() {
                 {loadingId === t.id ? tr('learn.preparing') : tr('learn.read')}
               </button>
               <button className="btn btn-ghost btn-small" onClick={() => setOpen(open === t.id ? null : t.id)}>{tr('learn.ask')}</button>
-              {t.lab && <Link className="btn btn-ghost btn-small" to={`/lab?sim=${t.lab}`}>🧪 3D Lab</Link>}
+              {t.lab && <Link className="btn btn-ghost btn-small" to={`/lab?sim=${t.lab}${t.lab_params && Object.keys(t.lab_params).length ? `&p=${encodeURIComponent(JSON.stringify(t.lab_params))}` : ''}`}>🧪 3D Lab</Link>}
               {t.year && <Link className="btn btn-ghost btn-small" to={`/map?year=${t.year}`}>🗺️ Time map</Link>}
               <a className="btn btn-ghost btn-small" href={t.links.ncert_textbook} target="_blank" rel="noopener noreferrer">{tr('learn.book')}</a>
             </div>

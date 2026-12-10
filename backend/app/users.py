@@ -7,17 +7,13 @@ WHY THE SERVER VERIFIES THE TOKEN: the browser could send any name/email. We onl
 Firebase ID token, checked with Google's public keys (google-auth). If the token is fake, nothing
 is saved. Browsers still have NO direct Firestore access (firestore.rules block them).
 
-ROLE (RBAC, decided on the SERVER):
-  - student: anyone who signs in.
-  - teacher: a signed-in Google/email account that picked "Teacher". By default (demo) that is
-    accepted. ADD-ON "strict mode" (STRICT_TEACHERS=1): only emails in TEACHER_EMAILS or in the
-    teacher list that teachers manage in the dashboard ("Teachers jodo") may become teachers.
-  - Teacher API calls send the Firebase ID token (Authorization: Bearer); main.py checks
-    is_verified_teacher() on the server. Guests have no token → the dashboard asks the Teacher PIN.
+NO ROLES (10 Dec): there is no student/teacher role. Login only says WHO is using VIDYA. The class
+dashboard (children's data) stays protected by the server's Teacher PIN — that is data privacy,
+not a role system.
 
-WHAT IS SAVED (data minimisation): uid, display name, email, photo URL, sign-in method, role,
+WHAT IS SAVED (data minimisation): uid, display name, email, photo URL, sign-in method,
 the browser's random study id (to join login with study activity), first/last login, login count.
-FLOW: LoginGate.jsx -> auth.js (Firebase) -> POST /api/login {id_token, role, sid} -> login() -> Firestore.
+FLOW: LoginGate.jsx -> auth.js (Firebase) -> POST /api/login {id_token, sid} -> login() -> Firestore.
 """
 from __future__ import annotations
 
@@ -62,19 +58,8 @@ def verify_token(id_token: str) -> dict[str, Any]:
         raise LoginError("Login could not be verified. Please sign in again.", status=401) from exc
 
 
-TEACHERS = "teachers"  # teacher list managed in the dashboard (doc id = email)
-
-
-def teacher_allowed(email: str) -> bool:
-    """May this email be a teacher? Always yes unless strict mode is on (then: env list or dashboard list)."""
-    if not settings.strict_teachers:
-        return True
-    email = (email or "").lower()
-    return bool(email) and (email in settings.teacher_emails or get_store().get(TEACHERS, email) is not None)
-
-
-def login(id_token: str, role: str, sid: str = "") -> dict[str, Any]:
-    """Verify the token, decide the REAL role (RBAC), then create/update users/{uid}."""
+def login(id_token: str, sid: str = "") -> dict[str, Any]:
+    """Verify the token, then create/update users/{uid}. Returns the small profile the UI shows."""
     claims = verify_token(id_token)
     uid = str(claims.get("user_id") or claims.get("sub") or "")
     if not uid:
@@ -83,55 +68,32 @@ def login(id_token: str, role: str, sid: str = "") -> dict[str, Any]:
     now = time.time()
     store = get_store()
     doc = store.get(COLLECTION, uid) or {"uid": uid, "first_login": now, "created_at": now, "logins": 0}
-    if role == "teacher":
-        if not teacher_allowed(str(claims.get("email") or "")):
-            # Strict mode only: the school has not added this email as a teacher.
-            raise LoginError("Ye email teacher list mein nahi hai. Kisi teacher se 'Teachers jodo' mein "
-                             "apna email add karwao, ya Student chuno.", status=403)
-        doc["teacher_verified"] = True
     doc.update({
         "name": str(claims.get("name") or "")[:80],
         "email": str(claims.get("email") or "")[:120],
         "photo": str(claims.get("picture") or "")[:300],
         "provider": provider,            # "google.com" or "emailLink"/"password"
-        "role": role,                    # "student" | "teacher" (teacher only after verification above)
         "last_login": now,
         "logins": int(doc.get("logins", 0)) + 1,
     })
     if sid:
         doc["sid"] = sid  # links this account to the anonymous study activity of this browser
     store.put(COLLECTION, uid, doc)
-    return {k: doc[k] for k in ("uid", "name", "email", "photo", "role", "provider", "logins")}
-
-
-def is_verified_teacher(id_token: str) -> bool:
-    """Server-side RBAC check for teacher APIs: valid token AND users/{uid} is a verified teacher."""
-    try:
-        claims = verify_token(id_token)
-    except LoginError:
-        return False
-    uid = str(claims.get("user_id") or claims.get("sub") or "")
-    doc = get_store().get(COLLECTION, uid) if uid else None
-    return bool(doc and doc.get("role") == "teacher" and doc.get("teacher_verified")
-                and teacher_allowed(str(claims.get("email") or "")))  # removed teachers lose access
+    return {k: doc[k] for k in ("uid", "name", "email", "photo", "provider", "logins")}
 
 
 def accounts_by_sid() -> dict[str, dict[str, Any]]:
     """sid -> {name, email} so the teacher's student table can show WHO (logged-in students)."""
     out = {}
     for u in get_store().list(COLLECTION, limit=500):
-        if u.get("sid") and u.get("role") != "teacher":
+        if u.get("sid"):
             out[u["sid"]] = {"account_name": u.get("name", ""), "email": u.get("email", "")}
     return out
 
 
 def overview(limit: int = 200) -> dict[str, Any]:
-    """Teacher dashboard: who has logged in (PIN-protected route). Counts per role + latest logins."""
+    """Teacher dashboard: who has logged in (PIN-protected route) — latest first."""
     users = get_store().list(COLLECTION, limit=limit)
     users.sort(key=lambda u: u.get("last_login", 0), reverse=True)
-    counts = {"student": 0, "teacher": 0}
-    for u in users:
-        if u.get("role") in counts:
-            counts[u["role"]] += 1
-    rows = [{k: u.get(k) for k in ("name", "email", "role", "provider", "last_login", "logins")} for u in users]
-    return {"total": len(users), "counts": counts, "users": rows}
+    rows = [{k: u.get(k) for k in ("name", "email", "provider", "last_login", "logins")} for u in users]
+    return {"total": len(users), "users": rows}

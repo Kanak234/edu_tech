@@ -4,7 +4,7 @@
 // the student signed in with Google/email), and last activity. Click a row → recent activity.
 // Filters: class, status, name search. Sorted weakest first, so the teacher sees who needs help.
 // Sample (test) students come from the dashboard switch and always carry a "Sample" badge.
-// FLOW: GET /api/students (teacher PIN or verified teacher token — RBAC) → backend students.overview()
+// FLOW: GET /api/students (Teacher PIN) → backend students.overview()
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 

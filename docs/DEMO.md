@@ -4,6 +4,12 @@
 > ~9 of the teams picked Smart Education. Most AI-built edu apps will show: a doubt chatbot, a quiz
 > generator, notes, a study planner. **Don't pitch a feature list. Pitch one closed loop.**
 
+## Theme (10 Dec): VISUAL MEMORY — "Dekho. Samjho. Yaad rakho."
+Every chapter opens on a **picture story** (memory palace: each idea is a picture in a room of your own house),
+then the **3D lab** of that chapter (30 labs, 137 of 192 chapters), then notes/quiz. Show: Class 6 "Exploring Magnets" →
+Visual memory → 🧠 Test karo (recall from pictures) → "Ise 3D Lab mein chala kar dekho" (field lines, like/unlike poles).
+Maths wow: Class 10 "Trigonometry" opens the unit circle (sin = height, cos = shadow); "Quadratic Equations" opens the grapher.
+
 ## The one line
 **"Baaki apps jawab dete hain. VIDYA pehle dhoondhta hai bachcha galti *kyun* kar raha hai, usi galti ko theek karwata hai, aur prove karta hai ki gap bhara — Diagnose → Fix → Verify."**
 

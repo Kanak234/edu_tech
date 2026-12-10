@@ -68,6 +68,13 @@ class SimulationAI(BaseModel):
     params: list[SimParamAI]
 
 
+class VisualCueAI(BaseModel):
+    """VISUAL MEMORY cue (see visual.py): one per key idea."""
+    icon: str = Field(description="1-2 emojis that SHOW the idea (e.g. 🧲 for magnets)")
+    picture: str = Field(description="A vivid, funny, concrete scene the student can imagine, using everyday Indian objects (max 25 words)")
+    remember: str = Field(description="The exact fact this picture stands for (max 15 words)")
+
+
 class LectureAI(BaseModel):
     title: str
     subject: str
@@ -78,6 +85,8 @@ class LectureAI(BaseModel):
     mindmap_root: str
     mindmap: list[MindmapBranchAI]
     simulation: SimulationAI
+    visual_memory: list[VisualCueAI] = Field(description="4-6 picture cues, one per key idea (visual memory / memory palace)")
+    memory_hook: str = Field(description="One short mnemonic, rhyme or acronym for the whole chapter")
 
 
 class TopicRequest(BaseModel):
@@ -175,9 +184,8 @@ class RecheckRequest(BaseModel):
 
 class LoginRequest(BaseModel):
     """Login screen -> server. id_token = Firebase ID token (verified on the server, see users.py).
-    role = what the user picked under "Aap kaun hain?". sid = this browser's random study id (optional)."""
+    sid = this browser's random study id (optional, links login to study activity)."""
     id_token: str = Field(min_length=20, max_length=4096)
-    role: Literal["student", "teacher"]
     sid: str = Field(default="", pattern=r"^([a-z0-9]{8,40})?$")
 
 
@@ -191,9 +199,3 @@ class RosterStudentRequest(BaseModel):
     parent_phone: str = Field(default="", max_length=16, pattern=r"^(\+?91|0)?[6-9][0-9]{9}$|^$")
     contact: Literal["sms", "call", "whatsapp"] = "sms"   # how the parent prefers to be reached
     village: str = Field(default="", max_length=60)
-
-
-class TeacherAddRequest(BaseModel):
-    """Teacher adds another teacher (by Google account email)."""
-    email: str = Field(min_length=5, max_length=120, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-    name: str = Field(default="", max_length=60)

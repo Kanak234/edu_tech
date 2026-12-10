@@ -71,7 +71,7 @@ export default function SimLab({ simulation, standalone = false, subject = 'All'
               .map((sub) => (
                 <optgroup key={sub} label={sub}>
                   {Object.entries(catalog).filter(([, s]) => s.subject === sub).map(([id, s]) => (
-                    <option key={id} value={id}>{s.title} · {s.classes}{simulation?.template_id === id ? ' (AI pick)' : ''}</option>
+                    <option key={id} value={id}>{s.title} · {s.classes}{simulation?.template_id === id ? ' (is chapter ka lab)' : ''}</option>
                   ))}
                 </optgroup>
               ))}

@@ -55,7 +55,7 @@ export default function Dashboard() {
         <label htmlFor="pin" className="sr-only">Teacher PIN</label>
         <input id="pin" type="password" inputMode="numeric" autoComplete="off" value={pinInput}
           onChange={(e) => setPinInput(e.target.value)} placeholder="Enter PIN" />
-        {pin && <p className="small" style={{ color: '#fda4af' }}>Wrong PIN, try again.</p>}
+        {pin && <p className="small" style={{ color: 'var(--bad)' }}>Wrong PIN, try again.</p>}
         <button className="btn btn-primary" disabled={!pinInput}>Open dashboard</button>
       </form>
     )
@@ -164,7 +164,7 @@ function AiCheck({ pin }) {
     <details className="card ai-check">
       <summary>🩺 AI status check (admin)</summary>
       <button className="btn btn-ghost btn-small" onClick={run} disabled={busy}>{busy ? 'Checking…' : 'Check Gemini + Nemotron now'}</button>
-      {res?.error && <p className="small" style={{ color: '#fda4af' }}>{res.error}</p>}
+      {res?.error && <p className="small" style={{ color: 'var(--bad)' }}>{res.error}</p>}
       {res?.live && (
         <ul className="small">
           {Object.entries(res.live.gemini || {}).map(([m, v]) => <li key={m}><b>{m}</b>: {v}</li>)}
@@ -183,7 +183,7 @@ function AiCheck({ pin }) {
   )
 }
 
-// Teacher-only: everyone who signed in with Google / email (Firestore "users"), split by role.
+// Teacher-only: everyone who signed in with Google / email (Firestore "users").
 // WHY: shows the class (and the jury) that every login really lands in the Firebase database.
 function LoginsPanel({ pin }) {
   const [d, setD] = useState(null)
@@ -191,15 +191,15 @@ function LoginsPanel({ pin }) {
   if (!d) return null
   return (
     <details className="card" open={d.total > 0}>
-      <summary>🔐 Logins (Firebase) — {d.total} · 🎒 {d.counts.student} students · 👩‍🏫 {d.counts.teacher} teachers</summary>
+      <summary>🔐 Logins (Firebase) — {d.total} log</summary>
       {d.total === 0 ? <p className="muted small">Abhi tak koi Google / email login nahi hua.</p> : (
         <div className="table-wrap">
           <table className="items">
-            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Method</th><th>Last login</th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Method</th><th>Last login</th></tr></thead>
             <tbody>
               {d.users.slice(0, 50).map((u, i) => (
                 <tr key={i}>
-                  <td>{u.name || '—'}</td><td>{u.email || '—'}</td><td>{u.role}</td>
+                  <td>{u.name || '—'}</td><td>{u.email || '—'}</td>
                   <td>{u.provider === 'google.com' ? 'Google' : 'Email link'}</td>
                   <td>{u.last_login ? new Date(u.last_login * 1000).toLocaleString() : ''}</td>
                 </tr>

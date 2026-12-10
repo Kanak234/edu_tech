@@ -17,7 +17,7 @@ import re
 import time
 from typing import Any
 
-from . import gemini
+from . import gemini, visual
 from .config import settings
 from .schemas import DoubtAI, LectureAI
 from .simulations import sanitize_simulation
@@ -85,6 +85,7 @@ def normalize(raw: dict[str, Any]) -> dict[str, Any]:
         "mindmap_root": _clip(raw.get("mindmap_root"), 80) or _clip(raw.get("title"), 80),
         "mindmap": mindmap,
         "simulation": sanitize_simulation(raw.get("simulation")),
+        **visual.clean(raw),  # visual memory cues (picture story) — see visual.py
     }
 
 

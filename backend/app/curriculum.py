@@ -20,7 +20,7 @@ import random
 import time
 from typing import Any
 
-from . import gemini
+from . import gemini, visual
 from .config import settings
 from .lecture import LANGUAGE_RULES, LectureError, normalize
 from .schemas import LectureAI
@@ -243,6 +243,78 @@ TOPICS: list[dict[str, Any]] = [
     _t(12, "Economics", "Microeconomics: Demand and Supply", None, "Law of demand: price up, quantity demanded down (other things equal) | Market equilibrium is where demand equals supply"),
 ]
 
+# ---------------------------------------------------------------------------------------------
+# VISUAL MEMORY labs (10 Dec): topics that had no 3D lab get one of the new labs, opened in the
+# view that fits the chapter (e.g. Trigonometry → unit circle). Key = topic title; value =
+# (lab id, starting slider values). Same title in two classes = same lab (e.g. Lines and Angles 6 & 9).
+# History/civics topics have no lab — they use the Time Map + the picture story instead.
+# ---------------------------------------------------------------------------------------------
+LAB_MAP: dict[str, tuple[str, dict[str, float]]] = {
+    "Exploring Magnets": ("magnet", {"facing": 0}),
+    "Moving Charges and Magnetism": ("magnet", {"distance": 9}),
+    "Electric Charges and Fields": ("magnet", {"facing": 1, "lines": 16}),
+    "Fractions": ("fraction", {"numerator": 3, "denominator": 8}),
+    "Ratio and Percentage": ("fraction", {"numerator": 3, "denominator": 4, "shape": 1}),
+    "Rational Numbers": ("fraction", {"numerator": 5, "denominator": 4}),
+    "Number Systems": ("fraction", {"numerator": 2, "denominator": 3, "shape": 1}),
+    "Real Numbers": ("fraction", {"numerator": 7, "denominator": 9, "shape": 1}),
+    "Perimeter and Area": ("solids", {"shape": 1, "size": 4, "height": 1}),
+    "Mensuration": ("solids", {"shape": 2}),
+    "Surface Areas and Volumes": ("solids", {"shape": 3}),
+    "Areas and Volumes of Combined Solids": ("solids", {"shape": 5}),
+    "Units and Measurement": ("solids", {"shape": 0, "size": 2}),
+    "Lines and Angles": ("angles", {"mode": 0, "angle": 50}),
+    "Triangles and their Properties": ("angles", {"mode": 1, "angle": 60, "angle2": 70}),
+    "Triangles and Congruence": ("angles", {"mode": 1, "angle": 50, "angle2": 50}),
+    "Similar Triangles": ("angles", {"mode": 1, "angle": 40, "angle2": 80}),
+    "Heron's Formula": ("angles", {"mode": 1, "angle": 55, "angle2": 65}),
+    "Quadrilaterals and Circles": ("angles", {"mode": 2, "angle": 60}),
+    "Circles": ("angles", {"mode": 2, "angle": 45}),
+    "Trigonometry": ("angles", {"mode": 2, "angle": 30}),
+    "Trigonometric Functions": ("angles", {"mode": 2, "angle": 135}),
+    "Relations, Functions and Inverse Trigonometry": ("angles", {"mode": 2, "angle": 60}),
+    "Simple Equations": ("grapher", {"mode": 0, "a": 2, "c": -4}),
+    "Linear Equations in One Variable": ("grapher", {"mode": 0, "a": 1.5, "c": -3}),
+    "Linear Equations in Two Variables": ("grapher", {"mode": 0, "a": -0.5, "c": 2}),
+    "Pair of Linear Equations in Two Variables": ("grapher", {"mode": 2, "a": 1, "b": 4, "c": -2}),
+    "Coordinate Geometry": ("grapher", {"mode": 0, "a": 0.5, "c": 1}),
+    "Polynomials": ("grapher", {"mode": 1, "a": 1, "b": -1, "c": -6}),
+    "Quadratic Equations": ("grapher", {"mode": 1, "a": 1, "b": -5, "c": 6}),
+    "Complex Numbers and Quadratic Equations": ("grapher", {"mode": 1, "a": 1, "b": 2, "c": 5}),
+    "Straight Lines and Conic Sections": ("grapher", {"mode": 0, "a": -1, "c": 3}),
+    "Linear Inequalities": ("grapher", {"mode": 2, "a": 0.5, "b": 3, "c": -1}),
+    "Linear Programming": ("grapher", {"mode": 2, "a": -2, "b": 5, "c": 6}),
+    "Limits and Derivatives": ("grapher", {"mode": 1, "a": 0.5, "b": 0, "c": -2, "tangent": 2}),
+    "Continuity and Differentiability": ("grapher", {"mode": 1, "a": -0.5, "b": 1, "c": 3, "tangent": 1}),
+    "Applications of Derivatives": ("grapher", {"mode": 1, "a": -1, "b": 2, "c": 3, "tangent": 1}),
+    "Acids, Bases and Neutral Substances": ("ph", {"ph": 3, "indicator": 0}),
+    "Acids, Bases and Salts": ("ph", {"ph": 10, "indicator": 1}),
+    "Physical and Chemical Changes": ("ph", {"ph": 9, "indicator": 3}),
+    "Equilibrium": ("ph", {"ph": 7, "indicator": 1}),
+    "Locating Places on the Earth (Maps)": ("globe", {"mode": 0, "lat": 23.5, "lon": 85.3}),
+    "Oceans and Continents": ("globe", {"mode": 0, "lat": 0, "lon": 0}),
+    "India: Size, Location and Physical Features": ("globe", {"mode": 0, "lat": 23.5, "lon": 82.5}),
+    "Climate of India (Monsoon)": ("globe", {"mode": 0, "lat": 23.5, "lon": 78}),
+    "Understanding the Weather and Atmosphere": ("globe", {"mode": 2}),
+    "Composition and Structure of the Atmosphere": ("globe", {"mode": 2}),
+    "Interior of the Earth and Plate Tectonics": ("globe", {"mode": 1}),
+    "Landforms and Life": ("globe", {"mode": 1}),
+    "Force and Pressure": ("incline", {"angle": 20, "mu": 0.3}),
+    "Friction": ("incline", {"angle": 30, "mu": 0.5}),
+    "Statistics": ("probability", {"kind": 1, "rolls": 200}),
+    "Statistics and Probability": ("probability", {"kind": 2, "rolls": 500}),
+    "Probability": ("probability", {"kind": 2, "rolls": 1000}),
+    "Patterns in Mathematics": ("sequence", {"kind": 2, "n": 7}),
+    "Squares, Square Roots and Exponents": ("sequence", {"kind": 2, "n": 9}),
+    "Arithmetic Progressions": ("sequence", {"kind": 0, "a": 3, "d": 4}),
+    "Sequences and Series": ("sequence", {"kind": 1, "a": 1, "d": 2, "n": 8}),
+    "Integers": ("sequence", {"kind": 0, "a": -8, "d": 2, "n": 9}),
+}
+for _t_ in TOPICS:
+    if not _t_["lab"] and _t_["title"] in LAB_MAP:
+        _t_["lab"], _t_["lab_params"] = LAB_MAP[_t_["title"]]
+    _t_.setdefault("lab_params", {})
+
 TOPIC_BY_ID = {t["id"]: t for t in TOPICS}
 
 
@@ -304,7 +376,8 @@ def _demo_pack(t: dict[str, Any]) -> dict[str, Any]:
         "quiz": offline_quiz(t),
         "mindmap_root": t["title"],
         "mindmap": [{"label": f"Idea {i + 1}", "children": [p[:60]]} for i, p in enumerate(t["points"])],
-        "simulation": {"template_id": t["lab"], "title": "", "explanation": "", "try_this": [], "params": {}} if t["lab"] else None,
+        "simulation": {"template_id": t["lab"], "title": "", "explanation": "", "try_this": [],
+                       "params": dict(t.get("lab_params") or {})} if t["lab"] else None,
     }
 
 
@@ -313,12 +386,12 @@ def study_pack(topic_id: str, language: str = "english", refresh: bool = False,
     t = TOPIC_BY_ID.get(topic_id)
     if not t:
         raise LectureError("Unknown topic.", status=404)
-    base = {"topic": {k: t[k] for k in ("id", "cls", "subject", "title", "lab")}, "links": links_for(t),
+    base = {"topic": {k: t[k] for k in ("id", "cls", "subject", "title", "lab", "lab_params")}, "links": links_for(t),
             "video_id": None, "url": None, "language": language, "created_at": time.time()}
 
     if offline or settings.force_demo or not settings.ai_configured:
         # offline=True: the browser asks for this when the AI request failed/timed out → instant answer.
-        lesson = normalize(_demo_pack(t))
+        lesson = visual.ensure(normalize(_demo_pack(t)), t["points"], t["title"])
         lesson.update(base, id=f"topic-demo-{topic_id}", source="demo",
                       notice=("AI was slow — showing the quick offline notes + quiz. Tap 🔄 AI notes to try again."
                               if offline else "Offline pack from built-in key points (AI not connected)."))
@@ -328,6 +401,7 @@ def study_pack(topic_id: str, language: str = "english", refresh: bool = False,
     key = f"topic_{topic_id}_{language}"
     if not refresh and (cached := store.get(COLLECTION, key)):
         cached["cached"] = True
+        visual.ensure(cached, t["points"], t["title"])  # packs saved before 10 Dec get a picture story too
         return cached
 
     prompt = f"""You are an expert CBSE/NCERT teacher. Create a study pack for:
@@ -335,20 +409,23 @@ Class {t['cls']} {t['subject']} — topic "{t['title']}" (follow the NCERT sylla
 Key points to cover at minimum: {' | '.join(t['points'])}
 Produce (keep it compact — short sentences): title, subject, a 3-5 sentence summary, 4-6 note sections
 (timestamp_sec = 0), 4-6 key concepts with exact definitions/formulas, exactly 6 exam-style MCQs (4 options, answer_index, explanation, concept, timestamp_sec = 0),
-a mind map, and the best 3D simulation from this list (or "none"):
+a mind map, VISUAL MEMORY (4-6 visual_memory cues, one per key idea: icon = 1-2 emojis that SHOW the idea,
+picture = a vivid, funny, concrete scene a Class {t['cls']} student in a small Indian town can imagine using everyday
+objects (max 25 words), remember = the exact fact in max 15 words; plus memory_hook = one short mnemonic,
+rhyme or acronym for the whole chapter), and the best 3D simulation from this list (or "none"):
 {catalog_for_prompt()}
 Be factually correct and age-appropriate for Class {t['cls']}. {LANGUAGE_RULES.get(language, LANGUAGE_RULES['english'])}"""
     try:
         raw = gemini.generate_json([prompt], LectureAI)  # text-only → Nemotron backup works here too
     except gemini.GeminiError:
-        lesson = normalize(_demo_pack(t))  # worst case: still useful offline pack
+        lesson = visual.ensure(normalize(_demo_pack(t)), t["points"], t["title"])  # worst case: still useful offline pack
         lesson.update(base, id=f"topic-demo-{topic_id}", source="demo",
                       notice="AI is busy right now — showing the quick offline notes + quiz. Tap 🔄 AI notes in a minute.")
         return lesson
     provider = raw.pop("_provider", "gemini")
-    lesson = normalize(raw)
+    lesson = visual.ensure(normalize(raw), t["points"], t["title"])  # AI picture story, or offline one
     if not lesson["simulation"] and t["lab"]:
-        lesson["simulation"] = normalize({"simulation": {"template_id": t["lab"], "params": {}}})["simulation"]
+        lesson["simulation"] = normalize({"simulation": {"template_id": t["lab"], "params": dict(t.get("lab_params") or {})}})["simulation"]
     lesson.update(base, id=key, source=f"{provider}-topic", cached=False)
     try:
         store.put(COLLECTION, key, lesson)
@@ -358,4 +435,8 @@ Be factually correct and age-appropriate for Class {t['cls']}. {LANGUAGE_RULES.g
 
 
 def get_topic_pack(pack_id: str) -> dict[str, Any] | None:
-    return get_store().get(COLLECTION, pack_id)
+    pack = get_store().get(COLLECTION, pack_id)
+    if pack:
+        t = TOPIC_BY_ID.get((pack.get("topic") or {}).get("id", ""))
+        visual.ensure(pack, t["points"] if t else [], t["title"] if t else "")
+    return pack

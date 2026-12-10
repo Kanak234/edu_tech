@@ -1,25 +1,14 @@
-// LoginGate.jsx — the first screen: "Aap kaun hain?" (Student / Teacher) → then sign in
-// (Continue with Google / Continue with email / guest). Clean centred card, like modern app logins.
-//
-// WHY ROLE FIRST: the app shows different things to each: students get Study, 3D Lab, Map;
-// teachers also get NIDAN + the class dashboard.
-// RBAC: the SERVER saves the role. Teachers sign in with Google/email so the server can check the
-// account on every dashboard request; with the STRICT_TEACHERS add-on only emails that a teacher
-// added in "Teachers jodo" are accepted. Guests get no class data without the Teacher PIN.
-// WHY A GUEST OPTION: on stage Wi-Fi can fail or a popup can be blocked — the demo must never be
-// stuck behind a login. Guest progress stays on this phone only.
-// FLOW: pick role → signInGoogle()/sendEmailLink()/continueAsGuest() (auth.js) → App re-renders.
+// LoginGate.jsx — the first screen: "Continue with Google" / "Continue with email" / skip.
+// No roles (removed 10 Dec): login only tells the class WHO is studying; the teacher's class data
+// is protected by the Teacher PIN on the server.
+// WHY A SKIP BUTTON: on stage Wi-Fi can fail or a popup can be blocked — the app must never be stuck
+// behind a login. Without login, progress stays on this phone.
+// FLOW: signInGoogle()/sendEmailLink()/continueAsGuest() (auth.js) → session saved → App re-renders.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { authEnabled, completeEmailLinkIfAny, continueAsGuest, sendEmailLink, signInGoogle } from '../auth.js'
 
-const ROLES = [
-  { id: 'student', icon: '🎒', title: 'Student', hi: 'Main padhta / padhti hoon', note: 'Class 6–12: notes, quiz, doubts, 3D Lab, Map' },
-  { id: 'teacher', icon: '👩‍🏫', title: 'Teacher', hi: 'Main padhata / padhati hoon', note: 'Sab kuch + NIDAN aur class dashboard' },
-]
-
 export default function LoginGate() {
-  const [role, setRole] = useState('')
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState('')     // '', 'google', 'email', 'link'
   const [error, setError] = useState('')
@@ -33,13 +22,13 @@ export default function LoginGate() {
 
   const google = async () => {
     setError(''); setBusy('google')
-    try { await signInGoogle(role) } catch (e) { setError(e.message) } finally { setBusy('') }
+    try { await signInGoogle() } catch (e) { setError(e.message) } finally { setBusy('') }
   }
   const mail = async (e) => {
     e.preventDefault()
     if (!/^\S+@\S+\.\S+$/.test(email)) { setError('Sahi email likho.'); return }
     setError(''); setBusy('email')
-    try { await sendEmailLink(email.trim(), role); setSent(true) } catch (err) { setError(err.message) } finally { setBusy('') }
+    try { await sendEmailLink(email.trim()); setSent(true) } catch (err) { setError(err.message) } finally { setBusy('') }
   }
 
   return (
@@ -50,23 +39,7 @@ export default function LoginGate() {
           <span className="brand-name">VIDYA</span>
         </div>
 
-        {!role ? (
-          <>
-            {/* STEP 1 — who are you? */}
-            <h1 id="login-title" className="login-title">Aap kaun hain?</h1>
-            <p className="muted login-sub">Aapke hisaab se app khulega.</p>
-            <div className="role-grid">
-              {ROLES.map((r) => (
-                <button key={r.id} className="role-card" onClick={() => setRole(r.id)}>
-                  <span className="role-icon" aria-hidden="true">{r.icon}</span>
-                  <strong>{r.title}</strong>
-                  <span className="small">{r.hi}</span>
-                  <span className="muted small">{r.note}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        ) : sent ? (
+        {sent ? (
           <>
             <h1 id="login-title" className="login-title">📩 Email check karo</h1>
             <p className="muted login-sub">
@@ -76,13 +49,10 @@ export default function LoginGate() {
           </>
         ) : (
           <>
-            {/* STEP 2 — sign in */}
-            <h1 id="login-title" className="login-title">{role === 'teacher' ? 'Teacher login' : 'Student login'}</h1>
-            <p className="muted login-sub">
-              <button className="link-btn" onClick={() => { setRole(''); setError('') }}>← Role badlo</button>
-            </p>
+            <h1 id="login-title" className="login-title">Dekho. Samjho. Yaad rakho.</h1>
+            <p className="muted login-sub">Class 6–12 ke har chapter ki tasveeron wali yaad aur 3D lab.</p>
 
-            {authEnabled ? (
+            {authEnabled && (
               <>
                 <button className="btn-google" onClick={google} disabled={!!busy}>
                   <GoogleG />
@@ -98,26 +68,21 @@ export default function LoginGate() {
                   </button>
                 </form>
               </>
-            ) : (
-              <p className="alert alert-warn small">Google login abhi set up nahi hai — neeche guest ki tarah aage badho.</p>
             )}
 
             {busy === 'link' && <p className="muted small">Login confirm ho raha hai…</p>}
             {error && <div className="alert alert-error small" role="alert">{error}</div>}
 
-            <button className="link-btn login-guest" disabled={!!busy && busy !== 'link'}
-              onClick={async () => {
-                setError(''); setBusy('guest')
-                try { await continueAsGuest(role) } catch (e) { setError(e.message) } finally { setBusy('') }
-              }}>
-              Bina login ke aage badho (guest)
+            <button className={authEnabled ? 'link-btn login-guest' : 'btn btn-primary btn-block login-guest'}
+              disabled={busy === 'google' || busy === 'email'} onClick={() => continueAsGuest()}>
+              Bina login ke shuru karo
             </button>
           </>
         )}
 
         <p className="muted small login-legal">
           Aage badhkar aap hamari <Link to="/terms">Terms</Link> aur <Link to="/privacy">Privacy policy</Link> maante hain.
-          Login par sirf naam, email aur role save hota hai.
+          Login par sirf naam aur email save hota hai.
         </p>
       </div>
     </div>

@@ -4,7 +4,6 @@
 // FLOW: tile -> its page (Class 6–12, 3D Lab, Time Map, Teacher).
 import { Link } from 'react-router-dom'
 import { useUiLang } from '../i18n.js'
-import { getSession } from '../auth.js'
 
 // title/text below are the English originals; the screen uses i18n.js (tile.<k>.t / .d).
 // Order = how often a student needs it. `hi` = one-line Hinglish hint for Hindi-medium students.
@@ -12,7 +11,7 @@ const TILES = [
   { to: '/learn', k: 'learn', icon: '📚', title: 'Study a topic', hi: 'Class 6–12 ka koi bhi chapter',
     text: 'Pick your class → topic. Get notes, quiz and ask any doubt (type or speak).' },
   { to: '/lab', k: 'lab', icon: '🧪', title: '3D Lab', hi: 'Khud karke dekho',
-    text: '20 experiments — move sliders and see physics, chemistry, biology live.' },
+    text: '30 experiments — science, maths and geography you can move and see live.' },
   { to: '/map', k: 'map', icon: '🗺️', title: 'Time Map', hi: 'Itihaas ka naksha',
     text: 'See how the world map looked in any year — for History & Geography.' },
   { to: '/nidan', k: 'nidan', icon: '👩‍🏫', title: 'For teachers', hi: 'Copy ki photo → galti ka kaaran',
@@ -21,8 +20,6 @@ const TILES = [
 
 export default function Home() {
   const { t: tr, lang } = useUiLang()
-  // Students don't see the teacher tile (role from the login screen, see auth.js).
-  const isTeacher = getSession()?.role === 'teacher'
   return (
     <div className="home">
       <section className="hero hero-simple">
@@ -32,7 +29,7 @@ export default function Home() {
       </section>
 
       <section className="tiles">
-        {TILES.filter((t) => isTeacher || t.to !== '/nidan').map((t) => (
+        {TILES.map((t) => (
           <Link key={t.to} to={t.to} className="tile card">
             <span className="tile-icon" aria-hidden="true">{t.icon}</span>
             <span className="tile-body">

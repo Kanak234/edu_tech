@@ -90,7 +90,7 @@ def test_sanitize_rejects_unknown_template():
 def test_health_and_catalog():
     assert client.get("/api/health").json()["status"] == "ok"
     catalog = client.get("/api/simulations").json()
-    assert len(catalog) == 20 and catalog["dna"]["subject"] == "Biology" and catalog["reaction"]["subject"] == "Chemistry" and catalog["pendulum"]["params"]["length"]["max"] == 4
+    assert len(catalog) == 30 and catalog["dna"]["subject"] == "Biology" and catalog["reaction"]["subject"] == "Chemistry" and catalog["pendulum"]["params"]["length"]["max"] == 4
 
 
 TOPIC = "c9-scie-motion"
@@ -522,26 +522,23 @@ def test_student_activity_and_teacher_overview(teacher_pin):
     assert all("(sample)" in s["name"] for s in d2["students"] if s["sample"])
 
 
-def test_login_saves_user_with_role(monkeypatch, teacher_pin):
+def test_login_saves_user(monkeypatch, teacher_pin):
     from app import users
     claims = {"user_id": "uid123", "name": "Kanak", "email": "k@example.com", "picture": "",
               "firebase": {"sign_in_provider": "google.com"}}
     monkeypatch.setattr(users, "verify_token", lambda tok: claims)
-    # Demo mode (strict off): a Google account that picks Teacher becomes a verified teacher.
-    r = client.post("/api/login", json={"id_token": "x" * 40, "role": "teacher", "sid": "abcdefgh12"})
+    r = client.post("/api/login", json={"id_token": "x" * 40, "sid": "abcdefgh12"})
     assert r.status_code == 200, r.text
-    assert r.json()["role"] == "teacher" and r.json()["logins"] == 1
-    r = client.post("/api/login", json={"id_token": "x" * 40, "role": "student"})
-    assert r.json()["logins"] == 2 and r.json()["role"] == "student"
+    assert r.json()["logins"] == 1 and "role" not in r.json()
+    assert client.post("/api/login", json={"id_token": "x" * 40}).json()["logins"] == 2
     ov = client.get("/api/users", headers=T).json()
-    assert ov["counts"]["student"] >= 1 and any(u["email"] == "k@example.com" for u in ov["users"])
+    assert any(u["email"] == "k@example.com" for u in ov["users"])
     assert client.get("/api/users").status_code == 401  # emails need the teacher PIN
-    assert client.post("/api/login", json={"id_token": "x" * 40, "role": "admin"}).status_code == 422
 
 
 def test_login_rejects_bad_token():
     # Real verifier, fake token -> 401 (or 503 when no Firebase project is configured). Never 200.
-    r = client.post("/api/login", json={"id_token": "not-a-real-token-" * 3, "role": "student"})
+    r = client.post("/api/login", json={"id_token": "not-a-real-token-" * 3})
     assert r.status_code in (401, 503)
 
 
@@ -575,23 +572,8 @@ def test_cors_allows_our_firebase_sites_only():
     assert "access-control-allow-origin" not in sneaky.headers
 
 
-def test_rbac_teacher_token_vs_student_token(monkeypatch, teacher_pin):
-    # A verified teacher's token opens teacher APIs WITHOUT the PIN; a student's token never does.
-    from app import users
-    who = {"tok-teacher-xxxxxxxxxxxxxxxxxxxx": {"user_id": "t1", "email": "t@school.in"},
-           "tok-student-xxxxxxxxxxxxxxxxxxxx": {"user_id": "s1", "email": "s@gmail.com"}}
-    def fake_verify(tok):
-        if tok not in who:
-            raise users.LoginError("bad", status=401)
-        return who[tok]
-    monkeypatch.setattr(users, "verify_token", fake_verify)
-    assert client.post("/api/login", json={"id_token": "tok-teacher-xxxxxxxxxxxxxxxxxxxx", "role": "teacher"}).status_code == 200
-    assert client.post("/api/login", json={"id_token": "tok-student-xxxxxxxxxxxxxxxxxxxx", "role": "student"}).status_code == 200
-    ok = client.get("/api/students", headers={"Authorization": "Bearer tok-teacher-xxxxxxxxxxxxxxxxxxxx"})
-    assert ok.status_code == 200
-    assert client.get("/api/students", headers={"Authorization": "Bearer tok-student-xxxxxxxxxxxxxxxxxxxx"}).status_code == 401
-    assert client.get("/api/nidan/reports", headers={"Authorization": "Bearer junk"}).status_code == 401
-    # Teacher list shows accuracy + status; samples are labelled
+def test_sample_data_for_dashboard(teacher_pin):
+    # Teacher list shows accuracy + status; samples are labelled and never saved
     d = client.get("/api/students?sample=1", headers=T).json()
     s = next(x for x in d["students"] if x.get("sample"))
     assert "pct" in s and s["status"] in ("needs_help", "on_track", "excellent", "not_started")
@@ -600,21 +582,7 @@ def test_rbac_teacher_token_vs_student_token(monkeypatch, teacher_pin):
     assert any(r.get("sample") for r in rep["reports"]) and rep["summary"]["rechecked"] >= 3
 
 
-def test_strict_teacher_list_and_roster(monkeypatch, teacher_pin):
-    # Add-on strict mode: only emails in the teacher list may log in as teacher; removing them revokes.
-    from app import users
-    monkeypatch.setattr(users, "verify_token", lambda tok: {"user_id": "u-" + tok[:6], "email": tok[:6] + "@school.in"})
-    object.__setattr__(settings, "strict_teachers", True)
-    try:
-        assert client.post("/api/login", json={"id_token": "newtch" + "x" * 30, "role": "teacher"}).status_code == 403
-        assert client.post("/api/teachers", json={"email": "newtch@school.in", "name": "Sharma ji"}, headers=T).status_code == 200
-        assert client.post("/api/login", json={"id_token": "newtch" + "x" * 30, "role": "teacher"}).status_code == 200
-        bearer = {"Authorization": "Bearer newtch" + "x" * 30}
-        assert client.get("/api/roster", headers=bearer).status_code == 200
-        assert client.delete("/api/teachers/newtch@school.in", headers=T).status_code == 200
-        assert client.get("/api/roster", headers=bearer).status_code == 401  # removed teacher loses access
-    finally:
-        object.__setattr__(settings, "strict_teachers", False)
+def test_roster_parent_contacts(teacher_pin):
     # Roster with parent contact: phone cleaned, bad phone refused, list + delete
     r = client.post("/api/roster", headers=T, json={"name": "Ravi", "cls": 3, "roll": "7", "parent_name": "Suresh",
                                                      "parent_phone": "+91 98765 43210".replace(" ", ""), "contact": "call"})
@@ -623,3 +591,35 @@ def test_strict_teacher_list_and_roster(monkeypatch, teacher_pin):
     assert any(x["name"] == "Ravi" for x in client.get("/api/roster", headers=T).json()["students"])
     assert client.get("/api/roster").status_code == 401  # parents' numbers need teacher access
     assert client.delete(f"/api/roster/{r.json()['id']}", headers=T).status_code == 200
+
+
+def test_every_topic_has_visual_memory_offline():
+    # Offline pack (no AI): every chapter gets picture cues + a memory hook; mapped chapters get a lab view.
+    from app import curriculum
+    for t in curriculum.TOPICS[:: 9]:
+        r = client.post("/api/topic", json={"topic_id": t["id"], "offline": True})
+        assert r.status_code == 200, r.text
+        pack = r.json()
+        assert 1 <= len(pack["visual_memory"]) <= 6 and pack["memory_hook"]
+        assert all(c["icon"] and c["remember"] for c in pack["visual_memory"])
+    trig = next(t for t in curriculum.TOPICS if t["title"] == "Trigonometry")
+    sim = client.post("/api/topic", json={"topic_id": trig["id"], "offline": True}).json()["simulation"]
+    assert sim["template_id"] == "angles" and sim["params"]["mode"] == 2
+
+
+def test_visual_clean_and_icons():
+    from app import visual
+    out = visual.clean({"visual_memory": [{"icon": "", "picture": "x" * 500, "remember": "Like poles repel"},
+                                          {"icon": "🧲", "picture": "", "remember": ""}], "memory_hook": "NS"})
+    assert len(out["visual_memory"]) == 1 and len(out["visual_memory"][0]["picture"]) == 300
+    assert out["visual_memory"][0]["icon"]  # filled from keywords when the AI left it empty
+    assert visual.icon_for("The magnet has two poles") == "🧲"
+
+
+def test_new_labs_in_catalog_and_topics_mapped():
+    from app import curriculum, simulations
+    for lab in ("magnet", "fraction", "solids", "angles", "grapher", "ph", "globe", "incline", "probability", "sequence"):
+        assert lab in simulations.SIM_CATALOG
+    for title, (lab, params) in curriculum.LAB_MAP.items():
+        assert all(k in simulations.SIM_CATALOG[lab]["params"] for k in params), title
+    assert sum(1 for t in curriculum.TOPICS if t["lab"]) >= 130

@@ -254,7 +254,112 @@ SIM_CATALOG: dict[str, dict[str, Any]] = {
             "stroke_volume": ["Stroke volume", 40, 120, 5, 70, "mL"],
         },
     },
+    # ---------------- Visual-memory labs (10 Dec): maths, magnets, acids/bases, Earth, probability ----------------
+    "magnet": {
+        "subject": "Physics", "classes": "Class 6, 12", "title": "Magnetic Field Lines",
+        "subjects": ["physics", "magnet", "magnetism", "field lines", "electric field", "charges"],
+        "description": "Two bar magnets with live field lines and compass needles; like poles repel, unlike attract.",
+        "params": {
+            "distance": ["Gap between magnets", 4, 12, 0.5, 7, "units"],
+            "facing": ["Like poles facing (0 = N–S, 1 = N–N)", 0, 1, 1, 0, ""],
+            "lines": ["Field lines per pole", 6, 20, 1, 12, ""],
+        },
+    },
+    "fraction": {
+        "subject": "Maths", "classes": "Class 6–10", "title": "Fractions You Can See",
+        "subjects": ["maths", "fraction", "ratio", "percentage", "rational numbers", "decimal"],
+        "description": "A 3D pizza or chocolate bar cut into equal parts; shows decimal, percent and equivalent fractions.",
+        "params": {
+            "numerator": ["Numerator (parts taken)", 0, 24, 1, 3, ""],
+            "denominator": ["Denominator (equal parts)", 1, 12, 1, 8, ""],
+            "shape": ["Shape (0 = pizza, 1 = chocolate bar)", 0, 1, 1, 0, ""],
+        },
+    },
+    "solids": {
+        "subject": "Maths", "classes": "Class 6–11", "title": "3D Solids — Area & Volume",
+        "subjects": ["maths", "mensuration", "surface area", "volume", "cube", "cylinder", "cone", "sphere"],
+        "description": "Cube, cuboid, cylinder, cone, sphere, hemisphere with live surface-area and volume formulas.",
+        "params": {
+            "shape": ["Shape (0 cube, 1 cuboid, 2 cylinder, 3 cone, 4 sphere, 5 hemisphere)", 0, 5, 1, 2, ""],
+            "size": ["Side / diameter", 1, 6, 0.1, 3, "units"],
+            "height": ["Height", 1, 7, 0.1, 4, "units"],
+        },
+    },
+    "angles": {
+        "subject": "Maths", "classes": "Class 6–11", "title": "Angles, Triangles & Trigonometry",
+        "subjects": ["maths", "angles", "lines", "triangle", "heron", "trigonometry", "sin", "cos", "unit circle"],
+        "description": "Mode 0: types of angles; mode 1: triangle angle sum + Heron's area; mode 2: unit circle sin/cos/tan.",
+        "params": {
+            "mode": ["View (0 angle, 1 triangle, 2 unit circle)", 0, 2, 1, 0, ""],
+            "angle": ["Angle A / θ", 1, 360, 1, 50, "°"],
+            "angle2": ["Angle B (triangle)", 1, 170, 1, 60, "°"],
+        },
+    },
+    "grapher": {
+        "subject": "Maths", "classes": "Class 7–12", "title": "Graph of an Equation",
+        "subjects": ["maths", "linear equation", "polynomial", "quadratic", "coordinate geometry", "graph", "derivative", "tangent"],
+        "description": "Mode 0: line y = ax + c; mode 1: parabola y = ax² + bx + c with roots, vertex and tangent; mode 2: pair of lines and their meeting point.",
+        "params": {
+            "mode": ["Graph (0 line, 1 parabola, 2 pair of lines)", 0, 2, 1, 1, ""],
+            "a": ["a (slope / x² coefficient)", -3, 3, 0.1, 1, ""],
+            "b": ["b (x coefficient / line-2 value)", -6, 6, 0.1, -2, ""],
+            "c": ["c (constant)", -6, 6, 0.1, -3, ""],
+            "tangent": ["Tangent at x =", -6, 6, 0.1, 2, ""],
+        },
+    },
+    "ph": {
+        "subject": "Chemistry", "classes": "Class 7, 10, 11", "title": "Acids, Bases & the pH Scale",
+        "subjects": ["chemistry", "acid", "base", "salt", "ph", "indicator", "litmus", "neutralisation"],
+        "description": "A beaker that changes colour with the indicator (litmus, universal, phenolphthalein, turmeric) next to the 0–14 pH scale.",
+        "params": {
+            "ph": ["pH", 0, 14, 0.1, 3, ""],
+            "indicator": ["Indicator (0 litmus, 1 universal, 2 phenolphthalein, 3 turmeric)", 0, 3, 1, 1, ""],
+        },
+    },
+    "globe": {
+        "subject": "Geography", "classes": "Class 6–11", "title": "Earth: Grid, Interior & Atmosphere",
+        "subjects": ["geography", "latitude", "longitude", "earth", "interior", "atmosphere", "layers", "india location"],
+        "description": "Mode 0: latitude–longitude grid with a pin and India's box; mode 1: Earth's interior layers; mode 2: atmosphere layers.",
+        "params": {
+            "mode": ["View (0 lat–long, 1 interior, 2 atmosphere)", 0, 2, 1, 0, ""],
+            "lat": ["Latitude", -90, 90, 0.5, 23.5, "°"],
+            "lon": ["Longitude", -180, 180, 0.5, 85.3, "°"],
+            "speed": ["Spin speed", 0, 3, 0.1, 1, ""],
+        },
+    },
+    "incline": {
+        "subject": "Physics", "classes": "Class 8, 9, 11", "title": "Friction on a Ramp",
+        "subjects": ["physics", "force", "friction", "pressure", "incline", "laws of motion"],
+        "description": "A block on a ramp with weight, normal and friction arrows; it slides when tanθ > μ.",
+        "params": {
+            "angle": ["Ramp angle θ", 0, 60, 1, 30, "°"],
+            "mu": ["Friction coefficient μ", 0, 1.2, 0.05, 0.4, ""],
+            "mass": ["Mass", 0.5, 10, 0.5, 2, "kg"],
+        },
+    },
+    "probability": {
+        "subject": "Maths", "classes": "Class 9–12", "title": "Probability: Dice & Coins",
+        "subjects": ["maths", "probability", "statistics", "dice", "coin", "frequency"],
+        "description": "Roll dice or toss coins many times; a 3D bar chart shows experimental vs theoretical probability.",
+        "params": {
+            "kind": ["Experiment (0 coin, 1 die, 2 two dice)", 0, 2, 1, 2, ""],
+            "rolls": ["Number of trials", 10, 2000, 10, 300, ""],
+            "seed": ["Random seed", 1, 99, 1, 7, ""],
+        },
+    },
+    "sequence": {
+        "subject": "Maths", "classes": "Class 6–11", "title": "Number Patterns: AP, GP, Squares",
+        "subjects": ["maths", "pattern", "arithmetic progression", "geometric progression", "sequence", "series", "square numbers"],
+        "description": "Patterns as 3D staircases: AP (equal steps), GP (multiplying), square and triangular numbers.",
+        "params": {
+            "kind": ["Pattern (0 AP, 1 GP, 2 squares, 3 triangular)", 0, 3, 1, 0, ""],
+            "a": ["First term a", -10, 20, 1, 2, ""],
+            "d": ["Common difference d / ratio r", -5, 5, 0.5, 3, ""],
+            "n": ["Number of terms n", 3, 15, 1, 8, ""],
+        },
+    },
 }
+
 
 
 def catalog_for_prompt() -> str:

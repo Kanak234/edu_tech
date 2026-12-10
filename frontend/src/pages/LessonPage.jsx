@@ -1,5 +1,5 @@
 // LessonPage.jsx — the study pack for one chapter: topic card + summary + doubt box on the left,
-// tabs on the right (Notes · Quiz · Mind map · 3D Lab · Flashcards).
+// tabs on the right (Visual memory · Notes · Quiz · Mind map · 3D Lab · Flashcards).
 // FLOW: lesson comes from router state (just opened in Study) or GET /api/lecture/:id (shared link / offline).
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -8,12 +8,15 @@ import NotesView from '../components/NotesView.jsx'
 import QuizView from '../components/QuizView.jsx'
 import MindMap from '../components/MindMap.jsx'
 import SimLab from '../components/SimLab.jsx'
+// Visual memory (picture story / memory palace) — the app's main theme, opened first
+import VisualMemory from '../components/VisualMemory.jsx'
 import Flashcards from '../components/Flashcards.jsx'
 import DoubtBox from '../components/DoubtBox.jsx'
 import ShareBar from '../components/ShareBar.jsx'
 import { track } from '../student.js'
 
 const TABS = [
+  ['memory', '🖼️ Visual memory'],
   ['notes', '📝 Notes'],
   ['quiz', '🎯 Quiz'],
   ['mindmap', '🧠 Mind map'],
@@ -46,7 +49,7 @@ export default function LessonPage() {
     }
   })
   const [error, setError] = useState('')
-  const [tab, setTab] = useState('notes')
+  const [tab, setTab] = useState('memory') // picture story first: Dekho → Samjho → Yaad rakho
   const [retrying, setRetrying] = useState(false)
 
   // Offline pack open → one tap to try the full AI notes again (fresh call, not the cache).
@@ -157,6 +160,7 @@ export default function LessonPage() {
             ))}
           </div>
           <div className="tab-body" role="tabpanel">
+            {tab === 'memory' && <VisualMemory lesson={lesson} onOpenLab={() => setTab('lab')} />}
             {tab === 'notes' && <NotesView notes={lesson.notes} language={lesson.language} />}
             {tab === 'quiz' && <QuizView lesson={lesson} />}
             {tab === 'mindmap' && <MindMap root={lesson.mindmap_root} branches={lesson.mindmap} />}

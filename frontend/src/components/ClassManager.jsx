@@ -2,12 +2,11 @@
 //   Tab 1 "Students jodo": add a student (name, class, roll, village) + parent details (name, mobile,
 //          how they like to be reached). Each row shows the student's performance (if they used VIDYA)
 //          and buttons to reach the parent: 📩 SMS · 📞 Call · WhatsApp · 🔊 Suno (read the message aloud).
-//   Tab 2 "Teachers jodo": add / remove teachers by Google email (used by the STRICT_TEACHERS add-on).
 //
 // WHY SMS + CALL FIRST: in villages many parents have a basic phone and no WhatsApp. sms: and tel:
 // links open the teacher's OWN phone apps — free, work on any phone, no message gateway or cost.
 // WhatsApp is shown only as an extra. "Suno" reads the message in Hindi so the teacher can say it on a call.
-// FLOW: this component → api.roster/addStudent/... (teacher-only, RBAC) → backend roster.py → Firestore.
+// FLOW: this component → api.roster/addStudent/... (Teacher PIN) → backend roster.py → Firestore.
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 
@@ -27,17 +26,10 @@ export function parentMessage(st) {
 }
 
 export default function ClassManager({ pin }) {
-  const [tab, setTab] = useState('students')
   return (
     <section className="card class-manager">
-      <div className="row-between">
-        <h2 className="section-title" style={{ margin: 0 }}>🏫 Class manage karo</h2>
-        <div className="seg" role="tablist">
-          <button role="tab" aria-selected={tab === 'students'} className={tab === 'students' ? 'on' : ''} onClick={() => setTab('students')}>🎒 Students jodo</button>
-          <button role="tab" aria-selected={tab === 'teachers'} className={tab === 'teachers' ? 'on' : ''} onClick={() => setTab('teachers')}>👩‍🏫 Teachers jodo</button>
-        </div>
-      </div>
-      {tab === 'students' ? <Students pin={pin} /> : <Teachers pin={pin} />}
+      <h2 className="section-title" style={{ margin: 0 }}>🏫 Class manage karo — students aur parents</h2>
+      <Students pin={pin} />
     </section>
   )
 }
@@ -159,55 +151,4 @@ function speak(text) {
     window.speechSynthesis.cancel()
     window.speechSynthesis.speak(u)
   } catch { /* no speech support */ }
-}
-
-function Teachers({ pin }) {
-  const [d, setD] = useState(null)
-  const [email, setEmail] = useState('')
-  const [name, setName] = useState('')
-  const [error, setError] = useState('')
-  const load = () => api.teachers(pin).then(setD).catch((e) => setError(e.message))
-  useEffect(() => { load() }, [pin]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const add = async (e) => {
-    e.preventDefault()
-    setError('')
-    if (!/^\S+@\S+\.\S+$/.test(email)) { setError('Sahi Google email likho.'); return }
-    try { await api.addTeacher(pin, { email: email.trim(), name: name.trim() }); setEmail(''); setName(''); load() } catch (err) { setError(err.message) }
-  }
-  const remove = async (t) => {
-    if (!window.confirm(`${t.email} ko teacher list se hatana hai?`)) return
-    try { await api.removeTeacher(pin, t.email); load() } catch (e) { setError(e.message) }
-  }
-
-  return (
-    <>
-      <p className="small">
-        Naye teacher ka <strong>Google email</strong> jodo. Woh login screen par "Teacher" chunkar usi Google account se login karein.
-      </p>
-      <p className={`small alert ${d?.strict ? 'alert-warn' : ''}`}>
-        {d?.strict
-          ? '🔒 Strict mode ON: sirf is list ke emails teacher ban sakte hain. List se hataya → dashboard turant band.'
-          : 'ℹ️ Strict mode abhi OFF hai (demo): koi bhi Google account Teacher chun sakta hai. School mein use karne par server par STRICT_TEACHERS=1 karein — tab sirf ye list maani jayegi.'}
-      </p>
-      <form className="roster-form" onSubmit={add}>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Teacher ka naam" maxLength={60} aria-label="Teacher name" />
-        <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="teacher@gmail.com *" type="email" maxLength={120} aria-label="Teacher email" />
-        <button className="btn btn-primary">+ Teacher jodo</button>
-      </form>
-      {error && <div className="alert alert-error small" role="alert">{error}</div>}
-      {!d ? <div className="spinner" /> : (
-        <ul className="teacher-list">
-          {(d.env_teachers || []).map((e) => <li key={e} className="small">👩‍🏫 {e} <span className="chip">server list</span></li>)}
-          {d.teachers.map((t) => (
-            <li key={t.email} className="small">
-              👩‍🏫 {t.name ? `${t.name} · ` : ''}{t.email}{' '}
-              <button className="link-btn small" onClick={() => remove(t)}>Hatao</button>
-            </li>
-          ))}
-          {d.teachers.length === 0 && !(d.env_teachers || []).length && <li className="muted small">Abhi list khaali hai.</li>}
-        </ul>
-      )}
-    </>
-  )
 }

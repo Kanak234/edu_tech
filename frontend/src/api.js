@@ -42,14 +42,9 @@ async function request(path, options = {}, timeoutMs = 0) {
   return body
 }
 
-// Headers for TEACHER-only calls (RBAC): the Teacher PIN if we have one, otherwise the signed-in
-// account's Firebase ID token — the server checks that this account is a verified teacher.
-// (auth.js is imported lazily to avoid a circular import: auth.js also imports this file.)
+// Headers for teacher-only calls: the Teacher PIN (class data is protected by the PIN only — no roles).
 async function teacherHeaders(pin) {
-  if (pin) return { 'X-Teacher-Pin': pin }
-  const { currentIdToken } = await import('./auth.js')
-  const tok = await currentIdToken()
-  return tok ? { Authorization: `Bearer ${tok}` } : {}
+  return pin ? { 'X-Teacher-Pin': pin } : {}
 }
 
 const json = (data) => ({
@@ -89,16 +84,13 @@ export const api = {
   // NIDAN Gap Fix: save the child's practice score (AFTER) next to the worksheet score (BEFORE).
   recheck: (id, { correct, total, first_try }) =>
     request(`/api/nidan/reports/${encodeURIComponent(id)}/recheck`, json({ correct, total, first_try })),
-  // Teacher-only: who logged in (Google / email) and as which role — from Firestore "users".
+  // Teacher-only: who logged in (Google / email) — from Firestore "users".
   users: async (pin) => request('/api/users', { headers: await teacherHeaders(pin) }),
   // sample=true adds labelled SAMPLE worksheets (test data, never saved)
-  // "Class manage karo" (teacher-only): class list with parent contacts, and the teacher list.
+  // "Class manage karo" (Teacher PIN): class list with parent contacts.
   roster: async (pin) => request('/api/roster', { headers: await teacherHeaders(pin) }),
   addStudent: async (pin, data) => request('/api/roster', { ...json(data), headers: { 'Content-Type': 'application/json', ...(await teacherHeaders(pin)) } }),
   removeStudent: async (pin, id) => request(`/api/roster/${encodeURIComponent(id)}`, { method: 'DELETE', headers: await teacherHeaders(pin) }),
-  teachers: async (pin) => request('/api/teachers', { headers: await teacherHeaders(pin) }),
-  addTeacher: async (pin, data) => request('/api/teachers', { ...json(data), headers: { 'Content-Type': 'application/json', ...(await teacherHeaders(pin)) } }),
-  removeTeacher: async (pin, email) => request(`/api/teachers/${encodeURIComponent(email)}`, { method: 'DELETE', headers: await teacherHeaders(pin) }),
   nidanReports: async (pin, sample = false) =>
     request(`/api/nidan/reports${sample ? '?sample=1' : ''}`, { headers: await teacherHeaders(pin) }),
   deleteReport: (id, pin) =>

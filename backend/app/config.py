@@ -103,12 +103,6 @@ class Settings:
     # deleting reports needs this PIN (sent in the X-Teacher-Pin header).
     # WHY: without it anyone who knows the URL could read or delete the class data.
     teacher_pin: str = field(default_factory=lambda: os.getenv("TEACHER_PIN", "").strip())
-    # RBAC add-on: emails that are teachers (comma-separated). They are joined with the teacher list
-    # that teachers manage in the dashboard ("Teachers jodo"). Only ENFORCED when STRICT_TEACHERS=1;
-    # off by default for the demo (then any signed-in Google account may open as teacher).
-    teacher_emails: tuple[str, ...] = field(default_factory=lambda: tuple(
-        e.strip().lower() for e in os.getenv("TEACHER_EMAILS", "").split(",") if e.strip()))
-    strict_teachers: bool = field(default_factory=lambda: os.getenv("STRICT_TEACHERS", "").strip().lower() in ("1", "true", "yes"))
     # NIDAN reports are deleted automatically after this many days (data minimisation, SEC-06).
     report_retention_days: int = field(default_factory=lambda: int(os.getenv("REPORT_RETENTION_DAYS", "90")))
 
