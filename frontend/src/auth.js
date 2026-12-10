@@ -29,13 +29,32 @@ const cfg = {
 }
 export const authEnabled = Boolean(cfg.apiKey && cfg.authDomain && cfg.projectId)
 
-const SESSION = 'vidya.session.v1' // { role: student|teacher|guest, mode, name, email, photo, token? }
+// v2 (10 Dec): sessions saved before roles existed (v1, no role) are ignored → everybody sees the role screen.
+const SESSION = 'vidya.session.v2' // { role: student|teacher|guest, mode, name, email, photo, token? }
+try { localStorage.removeItem('vidya.session.v1') } catch { /* ignore */ }
 const EMAIL_KEY = 'vidya.loginEmail' // remembered between "send link" and "opened link"
 const PIN_KEY = 'vidya.pin'          // Teacher dashboard PIN (guests only) — cleared on logout
 
 // ---------- session in this browser (what the UI uses to decide access) ----------
 export function getSession() {
-  try { return JSON.parse(localStorage.getItem(SESSION) || 'null') } catch { return null }
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION) || 'null')
+    return s && ['student', 'teacher', 'guest'].includes(s.role) ? s : null // no valid role → show login again
+  } catch { return null }
+}
+
+// Is Google sign-in really switched ON in Firebase? (Authentication → Get started → Google)
+// One tiny public call; until it is ON the Google button stays hidden instead of failing on stage.
+let googleCheck = null
+export function googleReady() {
+  if (!authEnabled) return Promise.resolve(false)
+  if (!googleCheck) {
+    googleCheck = fetch(`https://identitytoolkit.googleapis.com/v1/projects?key=${cfg.apiKey}`)
+      .then((r) => r.json())
+      .then((j) => !j.error && (j.authorizedDomains || []).length > 0)
+      .catch(() => false)
+  }
+  return googleCheck
 }
 function saveSession(s) {
   try { localStorage.setItem(SESSION, JSON.stringify(s)) } catch { /* private mode: lives for this visit */ }

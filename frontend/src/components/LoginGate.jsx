@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  authEnabled, completeEmailLinkIfAny, continueAsGuest, signInGoogle, studentLogin, teacherLogin, teacherSignup,
+  completeEmailLinkIfAny, continueAsGuest, googleReady, signInGoogle, studentLogin, teacherLogin, teacherSignup,
 } from '../auth.js'
 
 const ROLES = [
@@ -25,6 +25,9 @@ export default function LoginGate() {
   const [error, setError] = useState('')
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
 
+  // Google button only when Google sign-in is really ON in Firebase (else it would just show an error).
+  const [google0, setGoogle0] = useState(false)
+  useEffect(() => { googleReady().then(setGoogle0) }, [])
   // Opened from an emailed sign-in link (Firebase)? finish it.
   useEffect(() => { completeEmailLinkIfAny().catch((e) => setError(e.message)) }, [])
 
@@ -94,7 +97,7 @@ export default function LoginGate() {
               </div>
               <button className="btn btn-primary btn-block">Padhai shuru karo →</button>
             </form>
-            {authEnabled && (
+            {google0 && (
               <>
                 <div className="login-or"><span>OR</span></div>
                 <button className="btn-google" onClick={google} disabled={!!busy}><GoogleG />{busy === 'google' ? 'Login ho raha hai…' : 'Continue with Google'}</button>
@@ -129,7 +132,7 @@ export default function LoginGate() {
                 {busy === 'teacher' ? 'Ruko…' : tab === 'signup' ? 'Account banao' : 'Login'}
               </button>
             </form>
-            {authEnabled && (
+            {google0 && (
               <>
                 <div className="login-or"><span>OR</span></div>
                 <button className="btn-google" onClick={google} disabled={!!busy}><GoogleG />{busy === 'google' ? 'Login ho raha hai…' : 'Continue with Google'}</button>

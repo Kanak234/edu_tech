@@ -47,7 +47,7 @@ async function request(path, options = {}, timeoutMs = 0) {
 async function teacherHeaders(pin) {
   if (pin) return { 'X-Teacher-Pin': pin }
   try {
-    const s = JSON.parse(localStorage.getItem('vidya.session.v1') || 'null')
+    const s = JSON.parse(localStorage.getItem('vidya.session.v2') || 'null')
     if (s?.role === 'teacher' && s.token) return { Authorization: `Bearer ${s.token}` }
   } catch { /* no session */ }
   return {}
