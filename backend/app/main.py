@@ -32,7 +32,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import curriculum, lecture, nidan
 from .config import settings
-from .schemas import ActivityRequest, DoubtRequest, RegionRequest, TopicRequest
+from .schemas import ActivityRequest, DoubtRequest, RecheckRequest, RegionRequest, TopicRequest
 from .simulations import catalog_for_client
 from .storage import FirestoreStore, SafeStore, get_store
 
@@ -245,6 +245,18 @@ def nidan_reports(request: Request, x_teacher_pin: str | None = Header(default=N
     _check_teacher_pin(x_teacher_pin, request)
     reports = nidan.list_reports()
     return {"reports": reports, "summary": nidan.class_summary(reports)}
+
+
+@app.post("/api/nidan/reports/{report_id}/recheck")
+def recheck_nidan_report(report_id: str, body: RecheckRequest, request: Request):
+    # GAP FIX: the child's practice score after the diagnosis (Diagnose -> Fix -> Verify).
+    # No PIN: it is sent from the same screen that just showed the report, and the 12-char random
+    # report id acts as the key. It only ADDS a score (nothing is read back) and is rate-limited.
+    _check_rate(request)
+    try:
+        return nidan.save_recheck(report_id, body.correct, body.total, body.first_try)
+    except nidan.NidanError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
 
 
 @app.delete("/api/nidan/reports/{report_id}")

@@ -180,9 +180,36 @@ def class_summary(reports: list[dict[str, Any]]) -> dict[str, Any]:
             error_totals[et] = error_totals.get(et, 0) + c
             row[et] = row.get(et, 0) + c
     columns = [k for k, _ in sorted(error_totals.items(), key=lambda kv: -kv[1])]
+    # GAP FIX numbers for the teacher: how many children re-practised and how many of them
+    # improved (practice % > worksheet %). Percent, because the two tests can have different lengths.
+    rechecked = [r for r in reports if r.get("recheck") and (r.get("score") or {}).get("total")]
+    improved = sum(
+        1 for r in rechecked
+        if r["recheck"]["correct"] / r["recheck"]["total"] > r["score"]["correct"] / r["score"]["total"]
+    )
     return {"columns": columns, "error_totals": error_totals,
             "rows": [{"student": s, "counts": counts} for s, counts in sorted(students.items())],
-            "reports": len(reports)}
+            "reports": len(reports), "rechecked": len(rechecked), "improved": improved}
+
+
+def save_recheck(report_id: str, correct: int, total: int, first_try: int = 0) -> dict[str, Any]:
+    """
+    GAP FIX (Diagnose -> Fix -> VERIFY): store the child's practice score on the same report.
+    WHY on the same report: the dashboard can then show BEFORE (worksheet) -> AFTER (practice)
+    side by side, which is the proof that the diagnosis actually helped.
+    Only the latest re-check is kept (the teacher cares about "where is the child now").
+    FLOW: main.py POST /api/nidan/reports/{id}/recheck -> here -> store.put -> class_summary().
+    """
+    if correct > total or first_try > correct:
+        raise NidanError("Score is not valid.", status=422)
+    store = get_store()
+    report = store.get(COLLECTION, report_id)
+    if not report:
+        # Demo / unsaved reports have no record: the student still sees the result on screen.
+        raise NidanError("Report not found.", status=404)
+    report["recheck"] = {"correct": correct, "total": total, "first_try": first_try, "at": time.time()}
+    store.put(COLLECTION, report_id, report)
+    return {"id": report_id, "before": report.get("score"), "after": report["recheck"]}
 
 
 def delete_report(report_id: str) -> bool:

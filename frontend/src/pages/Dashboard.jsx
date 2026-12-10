@@ -83,6 +83,11 @@ export default function Dashboard() {
               <strong>{summary.columns[0] ? prettyError(summary.columns[0]) : '—'}</strong>
               <span>most common gap</span>
             </div>
+            {/* GAP FIX: how many children practised after NIDAN and how many improved. */}
+            <div className="card stat">
+              <strong>{summary.improved || 0}/{summary.rechecked || 0}</strong>
+              <span>improved after gap-fix practice</span>
+            </div>
           </div>
 
           {summary.columns.length > 0 && (
@@ -119,7 +124,8 @@ export default function Dashboard() {
               <div key={r.id} className="card report-row">
                 <div className="row-between">
                   <button className="link-btn" onClick={() => setOpen(open === r.id ? null : r.id)}>
-                    <strong>{r.student}</strong> · Class {r.grade} · {prettyError(r.detected_subject)} · {r.score.correct}/{r.score.total} ·{' '}
+                    <strong>{r.student}</strong> · Class {r.grade} · {prettyError(r.detected_subject)} · {r.score.correct}/{r.score.total}
+                    {r.recheck ? ` → ${r.recheck.correct}/${r.recheck.total} after practice` : ''} ·{' '}
                     {new Date(r.created_at * 1000).toLocaleString()}
                   </button>
                   <button className="btn btn-ghost btn-small" onClick={() => remove(r.id)} aria-label={`Delete report of ${r.student}`}>Delete</button>

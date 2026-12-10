@@ -1,6 +1,8 @@
 // NidanReport.jsx — shows one NIDAN diagnosis: score, pattern, item-by-item check,
 // practice set (answers hidden until "Show answers"), teacher tip and parent message.
 import { useState } from 'react'
+// GapFix = step 2 (fix) + step 3 (verify) of the NIDAN loop, shown right under the diagnosis.
+import GapFix from './GapFix.jsx'
 
 export const prettyError = (e) => (e || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 
@@ -48,6 +50,16 @@ export default function NidanReport({ report }) {
             </div>
           ))}
         </div>
+      )}
+
+      {/* Diagnose -> FIX -> VERIFY: the child practises this exact gap now, not "some day". */}
+      <GapFix key={report.id || 'demo'} report={report} />
+
+      {/* Teacher dashboard only: the practice score saved after Gap Fix (before -> after). */}
+      {report.recheck && (
+        <p className="chip chip-ok">
+          🔁 Gap-fix practice: {report.recheck.correct}/{report.recheck.total} (worksheet was {score.correct}/{score.total})
+        </p>
       )}
 
       <div className="card">

@@ -15,6 +15,7 @@
 - **10 Dec:** freeze code, cache the demo videos on the live URL, record the backup video, travel.
 
 ## Visualize: 3-minute demo flow
+> **Outdated (video feature removed 6 Dec). Use `docs/DEMO.md` for the final demo script + jury Q&A.**
 1. Paste a Gate Smashers / physics lecture link → study pack appears (or open the cached one).
 2. Notes → click a timestamp → the video jumps.
 3. Quiz → answer one wrong on purpose → "Rewatch at mm:ss".

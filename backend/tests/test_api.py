@@ -137,6 +137,24 @@ def test_nidan_diagnosis_and_dashboard(fake_gemini, teacher_pin):
     assert client.delete(f"/api/nidan/reports/{rep['id']}", headers=T).status_code == 404
 
 
+def test_nidan_gap_fix_recheck(fake_gemini, teacher_pin):
+    # Diagnose -> Fix -> Verify: the practice score is saved next to the worksheet score.
+    files = {"photo": ("sheet.png", b"\x89PNG\r\n\x1a\n fake-pixels", "image/png")}
+    rep = client.post("/api/nidan", files=files, data={"student": "Riya", "grade": "3", "subject": "subtraction"}).json()
+    r = client.post(f"/api/nidan/reports/{rep['id']}/recheck", json={"correct": 4, "total": 5, "first_try": 3})
+    assert r.status_code == 200, r.text
+    assert r.json()["before"] == {"correct": 1, "total": 3} and r.json()["after"]["correct"] == 4
+    dash = client.get("/api/nidan/reports", headers=T).json()
+    saved = next(x for x in dash["reports"] if x["id"] == rep["id"])
+    assert saved["recheck"]["total"] == 5
+    assert dash["summary"]["rechecked"] >= 1 and dash["summary"]["improved"] >= 1  # 1/3 -> 4/5 improved
+    # impossible scores and unknown reports are refused
+    assert client.post(f"/api/nidan/reports/{rep['id']}/recheck", json={"correct": 6, "total": 5}).status_code == 422
+    assert client.post(f"/api/nidan/reports/{rep['id']}/recheck", json={"correct": 2, "total": 5, "first_try": 3}).status_code == 422
+    assert client.post("/api/nidan/reports/nope123/recheck", json={"correct": 1, "total": 5}).status_code == 404
+    client.delete(f"/api/nidan/reports/{rep['id']}", headers=T)
+
+
 def test_nidan_rejects_bad_file(fake_gemini):
     r = client.post("/api/nidan", files={"photo": ("a.txt", b"hello", "text/plain")})
     assert r.status_code == 400

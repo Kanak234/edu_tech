@@ -155,3 +155,16 @@ class ActivityRequest(BaseModel):
     title: str = Field(default="", max_length=140)
     score: int = Field(default=0, ge=0, le=50)
     total: int = Field(default=0, ge=0, le=50)
+
+
+class RecheckRequest(BaseModel):
+    """
+    NIDAN "Gap Fix" result: after the diagnosis, the child solves the 5 targeted practice
+    questions on screen. This is the AFTER score that is saved next to the worksheet's BEFORE score.
+    WHY: it closes the loop Diagnose -> Fix -> Verify, so the teacher sees whether the gap is closing.
+    Limits are small on purpose (NIDAN makes 5 practice questions; 20 leaves room, blocks junk).
+    FLOW: GapFix.jsx -> api.recheck() -> POST /api/nidan/reports/{id}/recheck -> nidan.save_recheck().
+    """
+    correct: int = Field(ge=0, le=20)
+    total: int = Field(ge=1, le=20)
+    first_try: int = Field(default=0, ge=0, le=20)  # solved without the hint = surer learning
