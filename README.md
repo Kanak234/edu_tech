@@ -27,6 +27,7 @@ Built for the **Google Elite Hackathon 2026 — Digital Campus on Google Cloud H
 | **Time Map** | Students | The world's borders from **3000 BCE to 2010** on one slider, with India-first notes for each era. Zoom to Asia, South Asia or Europe. Linked from history topics. |
 | **NIDAN** | Teachers | Photo of a child's worksheet (subtraction/addition/Hindi/English reading). Gemini Vision checks each answer, finds the **mistake pattern** (e.g. "subtracts the smaller digit from the larger instead of borrowing"), and gives 5 targeted practice questions, a classroom tip and a Hindi message for parents. |
 | **Teacher dashboard** | Teachers | Class **heatmap** (students × mistake types) that separates gaps the whole class shares from gaps only some children have. |
+| **🔮 PYQ Pattern Predictor** | Class 10 & 12 board students | Pick **CBSE / JAC (Jharkhand) / Bihar Board** → class → subject. Paste past papers (year headings, up to ~10 years) and VIDYA does **real pattern recognition**: a chapter × year heatmap, questions that **repeat** across years, and a chance score (coverage + recent-year trend). The AI then writes a printable **likely-questions paper** from that evidence. Without papers it gives a clearly labelled AI estimate of the board's ~10-year pattern. Always shown as a revision guess, never a leak. |
 | **My Progress** | Students | Quiz history and the concepts to revise, stored only in the student's browser. |
 
 ### Small features that make a big difference (v1.1)
@@ -34,7 +35,7 @@ Built for the **Google Elite Hackathon 2026 — Digital Campus on Google Cloud H
 |---|---|
 | 🎲 **Tukka detector** | Students mark each answer Pakka (sure) or Tukka (guess). A lucky guess is **not** counted as learnt. |
 | 🔁 **Aaj revise karo** | Wrong and tukka questions come back after 1 → 3 → 7 → 14 → 21 days (spaced repetition). |
-| 🙋 **Doubt poochho** | Type or **speak** a doubt about the chapter; get a short, simple answer. If the AI is busy, the answer comes from the chapter notes — never an error. |
+| 🙋 **Doubt poochho** | Type or **speak** a doubt about the chapter; get a short, simple answer **in the same language you asked in** — English, Hinglish or Hindi (detected from the question). If the AI is busy, the answer comes from the chapter notes — never an error. |
 | 🃏 **Flashcards** | Key concepts as flip cards for active recall. |
 | 🔗 **Share** | One-tap WhatsApp share of a chapter's notes + quiz for study groups. |
 | 📶 **Data saver** | Lighter 3D, and the whole app works **offline** after one visit (PWA). Made for mobile data and cheap phones. |
@@ -102,6 +103,11 @@ syllabus: every lesson is a chapter study pack, and doubts are answered from the
 ## Why the simulations are reliable
 
 Gemini **does not write 3D code live**, because that could break on stage. We hand-built 14 tested templates. Gemini only **chooses** one and fills in parameter values, and the backend **clamps** every value to a safe range (`backend/app/simulations.py`).
+
+## Future updates (planned)
+- **Code Runner** — run and check code inside VIDYA (did not fit the 2-hour final-round update).
+- **NIDAN in the student app** — full worksheet-diagnosis flow for the demo.
+- **More boards** in the PYQ Predictor (UP, MP, WB, ICSE …), Class 11 and competitive exams.
 
 ## Architecture
 

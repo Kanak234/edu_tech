@@ -18,6 +18,7 @@ import time
 from typing import Any
 
 from . import gemini, visual
+from .langdetect import detect_language, same_language_rule
 from .config import settings
 from .schemas import DoubtAI, LectureAI
 from .simulations import sanitize_simulation
@@ -130,6 +131,7 @@ def _lesson_context(lesson: dict[str, Any]) -> str:
 
 
 def _offline_answer(lesson: dict, question: str, source: str) -> dict[str, Any]:
+    # (chapter notes are stored in English; only the short notice follows the question's language)
     """Answer without AI: pick the lesson's key concept that shares the most words with the question."""
     stop = {"the", "a", "an", "is", "are", "what", "why", "how", "of", "in", "to", "do", "does", "and", "when",
             "kya", "hai", "hota", "hoti", "kaise", "kyun", "ka", "ki", "ke", "me", "mein", "se"}
@@ -149,9 +151,13 @@ def _offline_answer(lesson: dict, question: str, source: str) -> dict[str, Any]:
             f"• {c.get('term', '')}: {c.get('explanation', '')}" for c in concepts[:4])
     else:
         answer = "Please open the Notes tab of this topic — the answer is explained there."
+    lang = detect_language(question)
     if source == "offline":
-        answer = "(AI is busy, so this answer is from the chapter notes.)\n" + answer
-    return {"answer": answer, "timestamp_sec": -1, "follow_up": "", "source": source}
+        busy = {"hinglish": "(AI abhi busy hai, isliye ye jawab chapter notes se hai.)",
+                "hindi": "(AI अभी व्यस्त है, इसलिए यह जवाब पाठ के नोट्स से है।)"}.get(
+            lang, "(AI is busy, so this answer is from the chapter notes.)")
+        answer = busy + "\n" + answer
+    return {"answer": answer, "timestamp_sec": -1, "follow_up": "", "source": source, "language": lang}
 
 
 def ask_doubt(lesson_id: str, question: str, language: str = "english", mode: str = "answer") -> dict[str, Any]:
@@ -169,6 +175,12 @@ def ask_doubt(lesson_id: str, question: str, language: str = "english", mode: st
         t = curriculum.TOPIC_BY_ID.get(lesson_id[len("topic-demo-"):])
         lesson = {**curriculum._demo_pack(t), "source": "demo"} if t else None
     question = question.strip()
+    # SAME-LANGUAGE ANSWER (judges' feedback, 11 Dec): the language of the QUESTION decides the
+    # language of the answer, not the dropdown. We detect it from the student's own words (the
+    # "(Class X ...)" prefix we add above is English, so we look only at the part after it).
+    asked = question.split(") ", 1)[1] if question.startswith("(Class ") and ") " in question else question
+    language = detect_language(asked)
+    lang_rule = f"{LANGUAGE_RULES.get(language, LANGUAGE_RULES['english'])} {same_language_rule(language)}"
     if not lesson or lesson.get("source") == "demo" or settings.force_demo or not settings.ai_configured:
         return _offline_answer(lesson, question, "demo")
 
@@ -182,7 +194,7 @@ def ask_doubt(lesson_id: str, question: str, language: str = "english", mode: st
                   "needed, and the first small step. In `follow_up`, ask ONE simple guiding question the "
                   "student can answer to reach the next step. Simple everyday words, plain text only. "
                   "Set timestamp_sec to -1. "
-                  f"{LANGUAGE_RULES.get(language, LANGUAGE_RULES['english'])}")
+                  f"{lang_rule}")
     else:
         prompt = None
     prompt = prompt or (f"A student studying this chapter asks: \"{question}\"\n"
@@ -192,7 +204,7 @@ def ask_doubt(lesson_id: str, question: str, language: str = "english", mode: st
               "Write plain text only — no markdown, no LaTeX, no long formulas. "
               "If the chapter does not cover it, answer from standard NCERT textbook knowledge. "
               "Set timestamp_sec to -1. "
-              f"{LANGUAGE_RULES.get(language, LANGUAGE_RULES['english'])}")
+              f"{lang_rule}")
     source = "gemini-notes"
     try:
         raw = gemini.generate_json([f"CHAPTER STUDY PACK:\n{_lesson_context(lesson)}\n\n{prompt}"], DoubtAI,
@@ -205,4 +217,5 @@ def ask_doubt(lesson_id: str, question: str, language: str = "english", mode: st
     source = source.replace("gemini", raw.pop("_provider", "gemini"))
     return {"answer": str(raw.get("answer") or "")[:2000],
             "timestamp_sec": -1,  # no video any more
-            "follow_up": str(raw.get("follow_up") or "")[:300], "source": source, "mode": mode}
+            "follow_up": str(raw.get("follow_up") or "")[:300], "source": source, "mode": mode,
+            "language": language}  # the UI shows "Answer in: Hinglish" so judges see it worked

@@ -7,7 +7,9 @@ API ROUTES
   GET  /api/lecture/{id}      -> open a cached study pack (lecture or topic)
   GET  /api/curriculum        -> Class 6–12 topic library
   POST /api/topic             -> AI study pack for one syllabus topic
-  POST /api/doubt             -> ask a doubt about a chapter (lecture.py)
+  POST /api/doubt             -> ask a doubt about a chapter (lecture.py) — answer in the question's language
+  GET  /api/pyq/options       -> boards / classes / subjects for the PYQ Predictor
+  POST /api/pyq/predict       -> past papers pattern -> likely board questions (pyq.py)
   POST /api/nidan             -> worksheet photo -> diagnosis (nidan.py)
   GET  /api/nidan/reports     -> all saved diagnoses + class heatmap
   DELETE /api/nidan/reports/{id}
@@ -30,7 +32,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import accounts, audit, curriculum, lecture, nidan, roster, students, users
+from . import accounts, audit, curriculum, lecture, nidan, pyq, roster, students, users
 from .config import settings
 from .schemas import (ActivityRequest, DoubtRequest, LoginRequest, RecheckRequest, RegionRequest,
                       AdminLoginRequest, AdminResetRequest, AdminStatusRequest, ForgotPasswordRequest, PasswordChangeRequest,
@@ -184,6 +186,22 @@ def topic_pack(body: TopicRequest, request: Request):
         _check_rate(request)  # the offline pack uses no AI → never rate-limited
     try:
         return curriculum.study_pack(body.topic_id, body.language, refresh=body.refresh, offline=body.offline)
+    except lecture.LectureError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
+# PYQ Pattern Predictor (pyq.py): ~10 years of board papers -> pattern -> likely questions.
+# Boards: CBSE, JAC, Bihar (BSEB) — Class 10 & 12.
+@app.get("/api/pyq/options")
+def pyq_options():
+    return pyq.options()
+
+
+@app.post("/api/pyq/predict")
+def pyq_predict(body: pyq.PyqRequest, request: Request):
+    _check_rate(request)  # AI call -> counts against the per-IP limit
+    try:
+        return pyq.predict(body)
     except lecture.LectureError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
 

@@ -59,6 +59,7 @@ export default function DoubtBox({ lesson }) {
           <p className="muted small">Q: {it.q}</p>
           <p className="answer-text">{it.answer}</p>
           <div className="row">
+            {it.language && <span className="chip">Jawab: {{ english: 'English', hinglish: 'Hinglish', hindi: 'हिन्दी' }[it.language]}</span>}
             {['demo', 'offline'].includes(it.source) ? <span className="chip chip-warn">From chapter notes</span>
               : <span className="chip">{it.source?.startsWith('nemotron') ? 'AI answer (Nemotron backup)' : it.source?.startsWith('gemma') ? 'AI answer (Gemma, Google open model)' : 'AI answer (Gemini)'}</span>}
           </div>

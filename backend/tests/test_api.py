@@ -215,7 +215,8 @@ def test_doubt_never_errors_when_all_ai_fails(monkeypatch):
 
     monkeypatch.setattr(gemini, "generate_json", down)
     r = client.post("/api/doubt", json={"lesson_id": f"topic:{TOPIC}", "question": "speed kya hai?"})
-    assert r.status_code == 200 and r.json()["source"] == "offline" and "AI is busy" in r.json()["answer"]
+    assert r.status_code == 200 and r.json()["source"] == "offline" and "AI abhi busy hai" in r.json()["answer"] \
+        and r.json()["language"] == "hinglish"  # Hinglish question -> Hinglish notice
 
 
 def test_doubt_validates_question():
@@ -738,3 +739,32 @@ def test_admin_student_registration_and_audit_log():
     assert csv.status_code == 200 and csv.text.startswith("time (IST),event")
     assert set(accounts.ADMINS) == {"kanak", "rahul", "kaushal", "ankit"}
     assert client.delete(f"/api/admin/accounts/student/{u}", headers=A).status_code == 200
+
+
+# --- 11 Dec update: same-language answers + PYQ Pattern Predictor -------------------------
+def test_language_follows_the_question():
+    from app.langdetect import detect_language
+    assert detect_language("What is photosynthesis?") == "english"
+    assert detect_language("photosynthesis kya hota hai?") == "hinglish"
+    assert detect_language("प्रकाश संश्लेषण क्या है?") == "hindi"
+    assert detect_language("DNA क्या होता है") == "hindi"
+
+
+def test_pyq_pattern_finds_repeats_and_hot_chapter():
+    from app import pyq
+    papers = ("2018\n1. Derive an expression for the electric field due to a dipole on its axial line.\n"
+              "2. State Kirchhoff's laws and explain Wheatstone bridge.\n"
+              "2019\n1. Derive the expression for electric field of a dipole on its axial line.\n"
+              "2. Using Biot-Savart law find magnetic field at centre of a circular loop.\n")
+    a = pyq.analyze_papers(papers, 12, "Physics")
+    assert a["years"] == [2018, 2019]
+    assert a["chapters"][0]["chapter"] == "Electric Charges and Fields"
+    assert a["repeated"] and a["repeated"][0]["years"] == [2018, 2019]
+
+
+def test_pyq_predict_endpoint_works_without_ai():
+    r = client.post("/api/pyq/predict", json={"board": "jac", "cls": 10, "subject": "Science"})
+    assert r.status_code == 200 and r.json()["questions"]
+    assert client.get("/api/pyq/options").json()["boards"][1]["id"] == "jac"
+    bad = client.post("/api/pyq/predict", json={"board": "bseb", "cls": 12, "subject": "Physics", "papers": "no years here at all"})
+    assert bad.status_code == 400

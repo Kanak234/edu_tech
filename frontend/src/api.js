@@ -79,6 +79,9 @@ export const api = {
     return request('/api/nidan', { method: 'POST', body: form })
   },
   curriculum: () => request('/api/curriculum'),
+  // PYQ Pattern Predictor (pyq.py): boards/classes/subjects, then past papers -> likely questions
+  pyqOptions: () => request('/api/pyq/options'),
+  pyqPredict: (body) => request('/api/pyq/predict', json(body), 55000),
   // AI study pack; 55 s stopwatch (server budget is 50 s, Vercel hard cap 60 s).
   topicPack: (topicId, language, refresh = false) =>
     request('/api/topic', json({ topic_id: topicId, language, refresh }), 55000),

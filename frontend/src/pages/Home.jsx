@@ -11,6 +11,8 @@ import { getSession } from '../auth.js'
 const TILES = [
   { to: '/learn', k: 'learn', icon: '📚', title: 'Study a topic', hi: 'Class 6–12 ka koi bhi chapter',
     text: 'Pick your class → topic. Get notes, quiz and ask any doubt (type or speak).' },
+  { to: '/pyq', k: 'pyq', icon: '🔮', title: 'PYQ Predictor', hi: 'Board exam ke likely sawaal',
+    text: '~10 years of board papers → pattern → likely questions. CBSE, JAC, Bihar — Class 10 & 12.' },
   { to: '/lab', k: 'lab', icon: '🧪', title: '3D Lab', hi: 'Khud karke dekho',
     text: '33 experiments — science, maths and geography you can move and see live.' },
   { to: '/map', k: 'map', icon: '🗺️', title: 'Time Map', hi: 'Itihaas ka naksha',

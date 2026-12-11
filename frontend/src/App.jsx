@@ -22,6 +22,7 @@ const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
 const LabPage = lazy(() => import('./pages/LabPage.jsx'))
 const LearnPage = lazy(() => import('./pages/LearnPage.jsx'))
 const MapPage = lazy(() => import('./pages/MapPage.jsx'))
+const PyqPage = lazy(() => import('./pages/PyqPage.jsx'))
 
 function StatusBadge() {
   // Shows judges/users whether real Gemini is connected or the app is in demo mode.
@@ -148,6 +149,7 @@ export default function App() {
           {/* Short, plain names — the same words as the Home tiles, so nothing needs explaining. */}
           <NavLink to="/" end>{t('nav.home')}</NavLink>
           <NavLink to="/learn">{t('nav.study')}</NavLink>
+          <NavLink to="/pyq">{t('nav.pyq')}</NavLink>
           <NavLink to="/lab">{t('nav.lab')}</NavLink>
           <NavLink to="/map">{t('nav.map')}</NavLink>
           {/* Teacher tab hidden for students (RBAC) */}
@@ -168,6 +170,7 @@ export default function App() {
             <Route path="/lab" element={<LabPage />} />
             <Route path="/learn" element={<LearnPage />} />
             <Route path="/map" element={<MapPage />} />
+            <Route path="/pyq" element={<PyqPage />} />
             <Route path="/nidan" element={session ? <TeacherOnly session={session}><NidanPage /></TeacherOnly> : <NidanPage />} />
             <Route path="/dashboard" element={session ? <TeacherOnly session={session}><Dashboard /></TeacherOnly> : <Dashboard />} />
             {/* Revise section removed (Dec 2026) — old links land on Home */}
